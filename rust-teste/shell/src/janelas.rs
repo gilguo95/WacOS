@@ -121,7 +121,7 @@ const EXCLUDED_EXE: &[&str] = &[
     "explorer.exe", "dwm.exe", "shell.exe", "arquivos.exe", "ajustes.exe", "monitoratividade.exe", "terminal.exe", "calculadora.exe", "notas.exe",
     "wacosshell.exe", "wacosfinder.exe", "wacossettings.exe", "wacosactivitymonitor.exe", "wacosterminal.exe", "wacoscalculator.exe", "wacosnotes.exe", "wacoswindow32host.exe", "searchhost.exe", "startmenuexperiencehost.exe",
     "snippingtool.exe", "screenclippinghost.exe", // Ferramenta de Captura (gravação de tela parava)
-    "applicationframehost.exe", "textinputhost.exe", "lockapp.exe", "shellexperiencehost.exe", "systemsettings.exe", "taskmgr.exe",
+    "textinputhost.exe", "lockapp.exe", "shellexperiencehost.exe", "systemsettings.exe", "taskmgr.exe",
     "steam.exe", "steamwebhelper.exe", "gameoverlayui.exe", "battle.net.exe", "agent.exe", "eadesktop.exe", "eabackgroundservice.exe",
     "origin.exe", "epicgameslauncher.exe", "epicwebhelper.exe", "riotclientservices.exe", "riotclientux.exe", "riotclientuxrender.exe",
     "leagueclient.exe", "leagueclientux.exe", "leagueclientuxrender.exe", "league of legends.exe", "valorant.exe", "valorant-win64-shipping.exe",
@@ -311,6 +311,9 @@ fn allowed(h: HWND, pid: u32, is32: &mut bool) -> Permissao {
         let nasc = if GetProcessTimes(ph, &mut c, &mut e, &mut k, &mut u).is_ok() { ft(&c) } else { 0 };
         if let Some(p) = st.proc_ok.get_mut(&pid).filter(|p| p.nasc == nasc) {
             let _ = CloseHandle(ph);
+            if p.exe == "applicationframehost.exe" && !comum::janela_microsoft_store(h) {
+                return Permissao::default();
+            }
             // janela de motor de jogo aparecendo depois (launcher que vira o jogo): o programa sai de vez
             if p.ok && jogos::classe_de_jogo(&class_of(h)) {
                 p.ok = false;
@@ -342,6 +345,9 @@ fn allowed(h: HWND, pid: u32, is32: &mut bool) -> Permissao {
         let _ = CloseHandle(ph);
         let full = path.to_lowercase();
         let exe = full.rsplit('\\').next().unwrap_or("").to_string();
+        if exe == "applicationframehost.exe" && !comum::janela_microsoft_store(h) {
+            return Permissao::default();
+        }
         let mut r = Permissao { nasc, exe: exe.clone(), ok: !full.is_empty() && !container, chromium: false };
         let mut por = "";
         // Xbox/jogos da Loja continuam fora (anti-cheat)
@@ -405,6 +411,10 @@ fn candidate(h: HWND) -> i32 {
         if st.contains(WS_CHILD) || ex.contains(WS_EX_TOOLWINDOW) {
             return 0;
         }
+        if class_of(h) == "ApplicationFrameWindow" {
+            return if shell::setting(comum::ampliacao::CANTOS_AO_MAXIMIZAR, "0") == "1"
+                && comum::janela_microsoft_store(h) { 3 } else { 0 };
+        }
         let mut wr = RECT::default();
         let _ = GetWindowRect(h, &mut wr);
         let mut c = POINT::default();
@@ -412,12 +422,13 @@ fn candidate(h: HWND) -> i32 {
         if st.contains(WS_CAPTION) && c.y - wr.top >= 18 {
             return 1; // barra de título do Windows (a DLL confere de novo, com o DPI do programa)
         }
-        // barra própria (Chrome, Discord, Electron): só a janela do Chromium
-        if class_of(h) != "Chrome_WidgetWin_1" {
-            return 0;
-        }
         if st.contains(WS_THICKFRAME) && st.contains(WS_MAXIMIZEBOX) && !ex.contains(WS_EX_NOACTIVATE) && wr.right - wr.left >= 300 && wr.bottom - wr.top >= 200 {
-            return 2;
+            if class_of(h) == "Chrome_WidgetWin_1" {
+                return 2;
+            }
+            if shell::setting(comum::ampliacao::CANTOS_AO_MAXIMIZAR, "0") == "1" {
+                return 3;
+            }
         }
         0
     }
@@ -480,7 +491,7 @@ fn consider(h: HWND) {
     }
     let mut is32 = false;
     let pm = allowed(h, pid, &mut is32);
-    if !pm.ok || (tipo == 2 && !pm.chromium) {
+    if !pm.ok || (tipo == 2 && !pm.chromium && shell::setting(comum::ampliacao::CANTOS_AO_MAXIMIZAR, "0") != "1") {
         return;
     }
     hook(h, tid, is32, "ao mostrar");
@@ -496,6 +507,9 @@ unsafe extern "system" fn on_create(_: HWINEVENTHOOK, _: u32, h: HWND, obj: i32,
     let st = s();
     if obj != OBJID_WINDOW.0 || h.0.is_null() || st.proc_.is_none() || GetAncestor(h, GA_ROOT) != h {
         return;
+    }
+    if class_of(h) == "ApplicationFrameWindow" {
+        return; // o AUMID pode chegar depois da criação
     }
     let sty = WINDOW_STYLE(GetWindowLongW(h, GWL_STYLE) as u32);
     let ex = WINDOW_EX_STYLE(GetWindowLongW(h, GWL_EXSTYLE) as u32);
@@ -583,13 +597,13 @@ fn put(dst: &mut [u16; 520], s_: &str) {
     dst[v.len()] = 0;
 }
 unsafe extern "system" fn undo_cb(h: HWND, l: LPARAM) -> BOOL {
-    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() {
+    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() || !GetPropW(h, w!("WacOSZoomWindow")).is_invalid() {
         let _ = PostMessageW(h, l.0 as u32, WPARAM(0), LPARAM(0));
     }
     TRUE
 }
 unsafe extern "system" fn undo_send_cb(h: HWND, l: LPARAM) -> BOOL {
-    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() {
+    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() || !GetPropW(h, w!("WacOSZoomWindow")).is_invalid() {
         let _ = SendMessageTimeoutW(h, l.0 as u32, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 300, None);
     }
     TRUE

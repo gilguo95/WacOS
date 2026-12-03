@@ -3508,7 +3508,7 @@ fn main() {
         a().hwnd = h;
         HWND_ATOM.store(h.0 as isize, Ordering::Relaxed);
         app2d::s().wnd = h;
-        ampliacao::janela(h); // abrir e fechar animados (o Shell anima)
+        ampliacao::janela_com_cantos(h);
         a().scale = GetDpiForWindow(h) as f32 / 96.0;
         let mg = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
         let _ = DwmExtendFrameIntoClientArea(h, &mg);

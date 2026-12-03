@@ -209,7 +209,7 @@ pub unsafe extern "system" fn overlay_proc(h: HWND, m: u32, w_: WPARAM, l: LPARA
                         let duplo = agora.wrapping_sub(ultimo) <= GetDoubleClickTime() && (sp.x - onde.x).abs() <= GetSystemMetrics(SM_CXDOUBLECLK) && (sp.y - onde.y).abs() <= GetSystemMetrics(SM_CYDOUBLECLK);
                         *G_DUPLO.get() = (if duplo { 0 } else { agora }, sp);
                         if duplo {
-                            if i.style as u32 & WS_MAXIMIZEBOX.0 != 0 {
+                            if i.style as u32 & WS_MAXIMIZEBOX.0 != 0 && !comum::ampliacao::alternar_cantos(i.owner, false) {
                                 let _ = ShowWindow(i.owner, if zoomed(i.owner) { SW_RESTORE } else { SW_MAXIMIZE });
                             }
                             return LRESULT(0);
@@ -253,7 +253,9 @@ pub unsafe extern "system" fn overlay_proc(h: HWND, m: u32, w_: WPARAM, l: LPARA
                     } else if k == 1 && st & WS_MINIMIZEBOX.0 != 0 {
                         let _ = ShowWindow(i.owner, SW_MINIMIZE);
                     } else if k == 2 && st & WS_MAXIMIZEBOX.0 != 0 && i.custom {
-                        let _ = ShowWindow(i.owner, if zoomed(i.owner) { SW_RESTORE } else { SW_MAXIMIZE }); // (o Chromium ignora o SC_MAXIMIZE postado)
+                        if !comum::ampliacao::alternar_cantos(i.owner, false) {
+                            let _ = ShowWindow(i.owner, if zoomed(i.owner) { SW_RESTORE } else { SW_MAXIMIZE }); // (o Chromium ignora o SC_MAXIMIZE postado)
+                        }
                     } else if k == 2 && st & WS_MAXIMIZEBOX.0 != 0 {
                         toggle_zoom(i);
                     }

@@ -226,6 +226,7 @@
 { L"Quando o app não manda a capa da música, a ilha procura pelo nome da faixa e do artista na busca do iTunes.", L"When the app doesn't send the song's cover, the island looks it up by track and artist name in the iTunes search." },
 { L"Tamanho do indicador", L"Indicator size" },
 { L"Manter as janelas entre a barra de menus e o Dock", L"Keep windows between the menu bar and the Dock" },
+{ L"Manter os cantos arredondados ao maximizar", L"Keep rounded corners when maximizing" },
 { L"Fundo de vidro", L"Glass background" },
 { L"O fundo da ilha fica translúcido, com o desfoque do que está atrás, em vez de preto.", L"The island background becomes translucent, blurring what is behind it, instead of black." },
 { L"Nenhuma tarefa aberta", L"No open tasks" },

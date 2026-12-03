@@ -10,6 +10,13 @@ pub type RectF = D2D_RECT_F;
 pub type Cor = D2D1_COLOR_F;
 pub type Ponto = D2D_POINT_2F;
 
+pub fn janela_microsoft_store(h: windows::Win32::Foundation::HWND) -> bool {
+    use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
+    use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
+    unsafe { SHGetPropertyStoreForWindow::<_, IPropertyStore>(h) }
+        .is_ok_and(|ps| prop_text(&ps, &PKEY_AppUserModel_ID).eq_ignore_ascii_case("Microsoft.WindowsStore_8wekyb3d8bbwe!App"))
+}
+
 #[inline]
 pub const fn rf(l: f32, t: f32, r: f32, b: f32) -> RectF {
     D2D_RECT_F { left: l, top: t, right: r, bottom: b }

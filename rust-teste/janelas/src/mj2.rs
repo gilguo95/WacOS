@@ -65,7 +65,7 @@ pub fn zoom_rect(i: &mut Info) -> RECT {
     // bordas invisíveis de redimensionar: ficam para fora da área, como numa janela maximizada
     let (l, t, rr_, b) = insets(i);
     let wa = mi.rcWork;
-    RECT { left: wa.left - l, top: wa.top - t, right: wa.right + rr_, bottom: wa.bottom + b }
+    RECT { left: wa.left + 2 - l, top: wa.top + 2 - t, right: wa.right - 2 + rr_, bottom: wa.bottom - 2 + b }
 }
 /// encaixe (sem o botão de maximizar o Windows não encaixa sozinho): mouse na borda esquerda/direita = metade da tela;
 /// num canto = um quarto; no topo = ampliar. 0: nada, 1: encaixar em t, 2: ampliar
@@ -364,6 +364,10 @@ pub fn toggle_zoom(i: &mut Info) {
                 i.before = b;
             }
             move_animated(i, b);
+            return;
+        }
+        if !comum::ampliacao::cantos_ao_maximizar() {
+            let _ = ShowWindow(h, if zoomed(h) { SW_RESTORE } else { SW_MAXIMIZE });
             return;
         }
         // barra própria (Chrome, Electron): as bordas invisíveis lidas AGORA, ainda maximizada. Logo depois do SW_RESTORE

@@ -369,6 +369,9 @@ pub unsafe extern "system" fn GetMsgProc(code: i32, w_: WPARAM, l: LPARAM) -> LR
                 tls_set(&G_TLS, now);
                 registra_msgs();
                 let _ = EnumThreadWindows(GetCurrentThreadId(), Some(enum_proc), LPARAM(0));
+                if application_frame_host() {
+                    return CallNextHookEx(None, code, w_, l);
+                }
                 if G_TLS_SHOW.load(Ordering::SeqCst) != TLS_OUT_OF_INDEXES && tls_get(&G_TLS_SHOW) == 0 {
                     if let Ok(hk) = SetWindowsHookExW(WH_CALLWNDPROCRET, Some(show_proc), None, GetCurrentThreadId()) {
                         tls_set(&G_TLS_SHOW, hk.0 as isize);
