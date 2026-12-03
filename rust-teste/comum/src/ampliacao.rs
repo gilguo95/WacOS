@@ -1,7 +1,7 @@
 //! Porte de src\comum\ampliacao.h: o botão verde (maximizar com a animação do Shell), o menu do verde e a
 //! animação de abrir/fechar feita pelo Shell. Sem o Shell aberto, tudo cai no comportamento normal do Windows.
 
-use std::ffi::c_void;
+use std::{cell::RefCell, collections::HashMap, ffi::c_void, sync::OnceLock};
 
 use windows::core::PCWSTR;
 use windows::Win32::Foundation::*;
@@ -22,6 +22,106 @@ const T_VERDE: usize = 0x4D4F;
 const SUB_ABRIR: usize = 0x41425249;
 const T_ABRIR: usize = 0x4D4D;
 const T_ABRIR_SEG: usize = 0x4D4E;
+
+pub const CANTOS_AO_MAXIMIZAR: &str = "cantos_ao_maximizar";
+const PROP_CANTOS: &str = "WacOSZoomComCantos";
+const PROP_ZOOM: &str = "WacOSZoomWindow";
+
+thread_local! {
+    static CANTOS: RefCell<HashMap<usize, ZoomComCantos>> = RefCell::new(HashMap::new());
+}
+
+#[derive(Clone, Copy)]
+struct ZoomComCantos {
+    antes: RECT,
+    ampliada: RECT,
+    canto: DWM_WINDOW_CORNER_PREFERENCE,
+}
+
+pub fn mensagem_cantos() -> u32 {
+    static MSG: OnceLock<u32> = OnceLock::new();
+    *MSG.get_or_init(|| reg_msg("WacOSAlternarCantosAoMaximizar"))
+}
+
+pub fn cantos_ao_maximizar() -> bool {
+    crate::ajustes::caminho_padrao()
+        .and_then(|p| crate::ajustes::ler(&p).ok())
+        .is_some_and(|m| crate::ajustes::valor(&m, CANTOS_AO_MAXIMIZAR, "0") == "1")
+}
+
+pub fn esquecer_cantos(h: HWND) {
+    if let Some(zoom) = CANTOS.with(|janelas| janelas.borrow_mut().remove(&(h.0 as usize))) {
+        unsafe { aplicar_canto(h, zoom.canto); }
+        remove_prop(h, PROP_CANTOS);
+    }
+}
+
+/// Expande uma janela normal e conserva seu retângulo para restaurar.
+pub fn alternar_cantos(h: HWND, restaurar_apenas: bool) -> bool {
+    unsafe {
+        let mut atual = RECT::default();
+        if IsIconic(h).as_bool() || IsZoomed(h).as_bool() || GetWindowRect(h, &mut atual).is_err() {
+            return false;
+        }
+        let anterior = CANTOS.with(|janelas| janelas.borrow().get(&(h.0 as usize)).copied());
+        if let Some(zoom) = anterior {
+            esquecer_cantos(h);
+            if atual == zoom.ampliada {
+                return posicionar(h, zoom.antes);
+            }
+        }
+        if restaurar_apenas || !cantos_ao_maximizar() || GetWindowLongW(h, GWL_STYLE) as u32 & WS_MAXIMIZEBOX.0 == 0 {
+            return false;
+        }
+        let mut mi = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if !GetMonitorInfoW(MonitorFromWindow(h, MONITOR_DEFAULTTONEAREST), &mut mi).as_bool() {
+            return false;
+        }
+        let mut canto = DWMWCP_DEFAULT;
+        let _ = DwmGetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &mut canto as *mut _ as *mut c_void, 4);
+        if !aplicar_canto(h, DWMWCP_ROUND) {
+            return false;
+        }
+        let vis = visivel(h);
+        let area = mi.rcWork;
+        let destino = RECT {
+            left: area.left + 2 - (vis.left - atual.left),
+            top: area.top + 2 - (vis.top - atual.top),
+            right: area.right - 2 + (atual.right - vis.right),
+            bottom: area.bottom - 2 + (atual.bottom - vis.bottom),
+        };
+        if !posicionar(h, destino) {
+            aplicar_canto(h, canto);
+            return false;
+        }
+        let mut ampliada = destino;
+        let _ = GetWindowRect(h, &mut ampliada);
+        CANTOS.with(|janelas| janelas.borrow_mut().insert(h.0 as usize, ZoomComCantos { antes: atual, ampliada, canto }));
+        set_prop(h, PROP_CANTOS);
+        true
+    }
+}
+
+pub fn revisar_cantos(h: HWND) {
+    if !prop(h, PROP_CANTOS) {
+        return;
+    }
+    unsafe {
+        let mut atual = RECT::default();
+        if !IsIconic(h).as_bool() && !IsZoomed(h).as_bool() && GetWindowRect(h, &mut atual).is_ok()
+            && CANTOS.with(|janelas| janelas.borrow().get(&(h.0 as usize)).is_some_and(|zoom| zoom.ampliada != atual)) {
+            esquecer_cantos(h);
+        }
+    }
+}
+
+unsafe fn aplicar_canto(h: HWND, canto: DWM_WINDOW_CORNER_PREFERENCE) -> bool {
+    DwmSetWindowAttribute(h, DWMWA_WINDOW_CORNER_PREFERENCE, &canto as *const _ as *const c_void, 4).is_ok()
+}
+
+unsafe fn posicionar(h: HWND, r: RECT) -> bool {
+    SetWindowPos(h, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE).is_ok()
+}
 
 fn prop(h: HWND, nome: &str) -> bool {
     let t = wz(nome);
@@ -136,6 +236,9 @@ struct Msg {
 /// maximizar/restaurar com a animação do Shell
 pub fn alternar(h: HWND) {
     verde(h, false);
+    if prop(h, PROP_ZOOM) && alternar_cantos(h, false) {
+        return;
+    }
     unsafe {
         let cmd = if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MAXIMIZE };
         let _ = SetWindowSubclass(h, Some(sub), SUBCLASS, 0);
@@ -207,6 +310,18 @@ fn anima_janela(h: HWND) -> bool {
 }
 extern "system" fn sub_abrir(h: HWND, m: u32, w: WPARAM, l: LPARAM, _: usize, _: usize) -> LRESULT {
     unsafe {
+        if (m == WM_SYSCOMMAND || m == mensagem_cantos()) && prop(h, PROP_ZOOM) {
+            if m != WM_SYSCOMMAND {
+                atalho_cantos(h, w.0 == 1);
+                return LRESULT(0);
+            }
+            if m == WM_SYSCOMMAND && w.0 & 0xfff0 == SC_MAXIMIZE as usize && alternar_cantos(h, false) {
+                return LRESULT(0);
+            }
+        }
+        if m == WM_WINDOWPOSCHANGED {
+            revisar_cantos(h);
+        }
         let abriu = reg_msg("MacJanelaAbriu");
         if m == abriu && abriu != 0 {
             abrir_mostrar(h);
@@ -241,6 +356,8 @@ extern "system" fn sub_abrir(h: HWND, m: u32, w: WPARAM, l: LPARAM, _: usize, _:
             }
         }
         if m == WM_NCDESTROY {
+            esquecer_cantos(h);
+            remove_prop(h, PROP_ZOOM);
             let _ = RemoveWindowSubclass(h, Some(sub_abrir), SUB_ABRIR);
         }
         DefSubclassProc(h, m, w, l)
@@ -252,6 +369,24 @@ pub fn janela(h: HWND) {
     if !h.0.is_null() {
         unsafe {
             let _ = SetWindowSubclass(h, Some(sub_abrir), SUB_ABRIR, 0);
+        }
+    }
+}
+
+pub fn janela_com_cantos(h: HWND) {
+    janela(h);
+    set_prop(h, PROP_ZOOM);
+}
+
+/// w = 0: maximizar; w = 1: restaurar ou minimizar.
+pub fn atalho_cantos(h: HWND, restaurar: bool) {
+    unsafe {
+        if restaurar {
+            if !alternar_cantos(h, true) {
+                let _ = ShowWindow(h, if IsZoomed(h).as_bool() { SW_RESTORE } else { SW_MINIMIZE });
+            }
+        } else if !IsZoomed(h).as_bool() && !prop(h, PROP_CANTOS) && !alternar_cantos(h, false) {
+            let _ = ShowWindow(h, SW_MAXIMIZE);
         }
     }
 }

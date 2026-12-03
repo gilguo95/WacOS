@@ -537,8 +537,8 @@ unsafe extern "system" fn adiadas_tick(_: HWND, _: u32, _: usize, _: u32) {
     }
 }
 /// pode pôr o gancho: barra do Windows (tipo 1) no programa permitido; barra própria (tipo 2) no Chromium ou nas classes
-/// de jogos::classe_barra_propria. O ApplicationFrameHost (quadro de todos os apps UWP) fica fora da DLL (desde 07/12/2026
-/// também com os botões Mac experimentais ligados, barra_mac_propria=1)
+/// de jogos::classe_barra_propria (com barra_mac_propria=1 ou cantos_ao_maximizar=1). O ApplicationFrameHost (quadro de
+/// todos os apps UWP) fica fora da DLL (desde 07/12/2026 também com os botões Mac experimentais ligados, barra_mac_propria=1)
 fn propria_ok(h: HWND, tipo: i32, pm: &Permissao) -> bool {
     if tipo != 2 {
         return pm.ok;
@@ -547,7 +547,9 @@ fn propria_ok(h: HWND, tipo: i32, pm: &Permissao) -> bool {
     if cls == "Chrome_WidgetWin_1" {
         return pm.ok && pm.chromium;
     }
-    if !jogos::classe_barra_propria(&cls) || shell::setting("barra_mac_propria", "0") != "1" {
+    let precisa = shell::setting("barra_mac_propria", "0") == "1"
+        || shell::setting(comum::ampliacao::CANTOS_AO_MAXIMIZAR, "0") == "1";
+    if !jogos::classe_barra_propria(&cls) || !precisa {
         return false;
     }
     // UWP (Configurações do Windows, 07/12/2026): os botões do Windows são desenhados pelo ApplicationFrameHost na
@@ -656,13 +658,13 @@ fn put(dst: &mut [u16; 520], s_: &str) {
     dst[v.len()] = 0;
 }
 unsafe extern "system" fn undo_cb(h: HWND, l: LPARAM) -> BOOL {
-    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() {
+    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() || !GetPropW(h, w!("WacOSZoomWindow")).is_invalid() {
         let _ = PostMessageW(h, l.0 as u32, WPARAM(0), LPARAM(0));
     }
     TRUE
 }
 unsafe extern "system" fn undo_send_cb(h: HWND, l: LPARAM) -> BOOL {
-    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() {
+    if !GetPropW(h, w!("MacJanela")).is_invalid() || !GetPropW(h, w!("MacJanelaLeve")).is_invalid() || !GetPropW(h, w!("WacOSZoomWindow")).is_invalid() {
         let _ = SendMessageTimeoutW(h, l.0 as u32, WPARAM(0), LPARAM(0), SMTO_ABORTIFHUNG, 300, None);
     }
     TRUE

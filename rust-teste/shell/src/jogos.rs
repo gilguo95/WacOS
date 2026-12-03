@@ -87,7 +87,7 @@ pub fn programa_chromium(orig: &str) -> bool {
     let c = orig.to_lowercase();
     let Some(barra) = c.rfind('\\') else { return false };
     let exe = &c[barra + 1..];
-    if ["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "opera_gx.exe", "chromium.exe", "thorium.exe", "arc.exe", "yandex.exe", "browser.exe"].contains(&exe) {
+    if ["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "opera_gx.exe", "chromium.exe", "thorium.exe", "arc.exe", "yandex.exe", "browser.exe", "code.exe", "code - insiders.exe"].contains(&exe) {
         return true;
     }
     let pasta = &orig[..barra];

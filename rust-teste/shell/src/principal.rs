@@ -656,10 +656,13 @@ unsafe extern "system" fn key_hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
         post(WM_APP_SNAP, vk as usize, 0);
         return LRESULT(1);
     }
-    if st.win_down && down && !st.win_combo && (is(VK_UP) || is(VK_DOWN)) && !GetPropW(GetForegroundWindow(), w!("MacJanela")).is_invalid() {
-        eat(st);
-        post(WM_APP_SNAP, vk as usize, 0);
-        return LRESULT(1);
+    if st.win_down && down && !st.win_combo && !ctrl && !alt && !shift && (is(VK_UP) || is(VK_DOWN)) {
+        let fg = GetForegroundWindow();
+        if [w!("MacJanela"), w!("MacJanelaLeve"), w!("WacOSZoomWindow")].into_iter().any(|p| !GetPropW(fg, p).is_invalid()) {
+            eat(st);
+            post(WM_APP_SNAP, vk as usize, 0);
+            return LRESULT(1);
+        }
     }
     if st.win_down && down && vk == 'Q' as u32 && ctrl && !alt {
         // Ctrl+Win+Q: bloquear (Control+Command+Q do Mac)
@@ -1583,7 +1586,7 @@ fn is_fullscreen(mut fg: HWND) -> bool {
         // ampliada pela nossa barra só enquanto tem barra de título: o mpv ampliado pelo botão verde e depois posto em
         // tela cheia (tira a barra de título, a marca fica) deixava a barra de menus por cima do vídeo (Discord)
         let com_titulo = (GetWindowLongW(fg, GWL_STYLE) as u32 & WS_CAPTION.0) == WS_CAPTION.0;
-        if com_titulo && !GetPropW(fg, w!("MacJanelaAmpliada")).0.is_null() {
+        if com_titulo && (!GetPropW(fg, w!("MacJanelaAmpliada")).0.is_null() || !GetPropW(fg, w!("WacOSZoomComCantos")).0.is_null()) {
             return false;
         }
         let hm = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
@@ -2247,6 +2250,9 @@ unsafe extern "system" fn msg_proc(h: HWND, m: u32, w_: WPARAM, l: LPARAM) -> LR
     if shk != 0 && m == shk {
         match w_.0 as u32 & 0x7FFF {
             HSHELL_WINDOWCREATED | HSHELL_WINDOWDESTROYED | HSHELL_WINDOWACTIVATED | HSHELL_REDRAW => {
+                if w_.0 as u32 & 0x7FFF == HSHELL_WINDOWACTIVATED && shell::setting(comum::ampliacao::CANTOS_AO_MAXIMIZAR, "0") == "1" {
+                    janelas::foreground(HWND(l.0 as *mut _));
+                }
                 changed();
                 if w_.0 as u32 & 0x7FFF == HSHELL_REDRAW && w_.0 & 0x8000 != 0 {
                     // HSHELL_FLASH: app pedindo atenção
@@ -2350,14 +2356,19 @@ unsafe extern "system" fn msg_proc(h: HWND, m: u32, w_: WPARAM, l: LPARAM) -> LR
             // o "ampliar" do Mac (MacJanela.dll): ocupa a área de trabalho e mantém cantos e sombra
             let zoom = reg_msg("MacJanelaAmpliar");
             let ampliada = !GetPropW(fg, w!("MacJanelaAmpliada")).is_invalid();
-            if w_.0 == VK_UP.0 as usize {
-                if !ampliada {
+            let subir = w_.0 == VK_UP.0 as usize;
+            if [w!("MacJanelaLeve"), w!("WacOSZoomWindow")].into_iter().any(|p| !GetPropW(fg, p).is_invalid()) {
+                let _ = PostMessageW(fg, comum::ampliacao::mensagem_cantos(), WPARAM(usize::from(!subir)), LPARAM(0));
+                return LRESULT(0);
+            }
+            if subir {
+                if !ampliada && !IsZoomed(fg).as_bool() {
                     let _ = PostMessageW(fg, zoom, WPARAM(0), LPARAM(0));
                 }
             } else if ampliada {
                 let _ = PostMessageW(fg, zoom, WPARAM(0), LPARAM(0));
             } else {
-                let _ = ShowWindowAsync(fg, SW_MINIMIZE);
+                let _ = ShowWindowAsync(fg, if IsZoomed(fg).as_bool() { SW_RESTORE } else { SW_MINIMIZE });
             }
             return LRESULT(0);
         }
