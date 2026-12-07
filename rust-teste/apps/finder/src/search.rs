@@ -92,7 +92,7 @@ fn smart_index(kind: i32, max: i32, on_path: &mut dyn FnMut(&str) -> bool) -> i3
 }
 
 /// Varredura pelo nome (subpastas incluídas), para pastas que o índice não cobre.
-pub fn walk(q: &str, folder: &str, max: i32, on_path: &mut dyn FnMut(&str) -> bool) -> i32 {
+pub fn walk(q: &str, folder: &str, max: i32, show_hidden: bool, on_path: &mut dyn FnMut(&str) -> bool) -> i32 {
     let ql = q.to_lowercase();
     let mut n = 0;
     let mut stack = vec![folder.to_string()];
@@ -100,14 +100,16 @@ pub fn walk(q: &str, folder: &str, max: i32, on_path: &mut dyn FnMut(&str) -> bo
         let Ok(rd) = std::fs::read_dir(&dir) else { continue };
         for e in rd.flatten() {
             let name = e.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue;
-            }
             let Ok(md) = e.metadata() else { continue };
             use std::os::windows::fs::MetadataExt;
             let at = md.file_attributes();
-            if at & (0x2 | 0x4) != 0 {
-                continue; // escondido, sistema
+            let hidden = at & (0x2 | 0x4) != 0 || name.starts_with('.');
+            if !show_hidden {
+                if hidden {
+                    continue;
+                }
+            } else if at & 0x2 != 0 && at & 0x4 != 0 {
+                continue; // protegidos do sistema
             }
             let p = e.path().to_string_lossy().to_string();
             if name.to_lowercase().contains(&ql) {

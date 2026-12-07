@@ -366,6 +366,7 @@ static KEY_CMDS: &[KeyCmd] = &[
     KeyCmd { id: 1032, label: "como Colunas", shortcut: "Ctrl+3", keys: &[CTRL, k(b'3')] },
     KeyCmd { id: 1033, label: "como Galeria", shortcut: "Ctrl+4", keys: &[CTRL, k(b'4')] },
     KeyCmd { id: 1034, label: "Mostrar Opções de Visualização", shortcut: "Ctrl+J", keys: &[CTRL, k(b'J')] },
+    KeyCmd { id: 1035, label: "Mostrar Arquivos Ocultos", shortcut: "Ctrl+Shift+.", keys: &[CTRL, SHIFT, 0xBE] },
     KeyCmd { id: 1040, label: "Voltar", shortcut: "Alt+←", keys: &[ALT, 0x25] },
     KeyCmd { id: 1041, label: "Avançar", shortcut: "Alt+→", keys: &[ALT, 0x27] },
     KeyCmd { id: 1042, label: "Pasta Superior", shortcut: "Ctrl+↑", keys: &[CTRL, 0x26] },
@@ -1895,6 +1896,11 @@ fn generic_titles(app: Option<&App>) -> Vec<String> {
     }
     ["Arquivo", "Editar", "Janela", "Ajuda"].iter().map(|t| tr(t)).collect()
 }
+fn finder_show_hidden() -> bool {
+    let dir = known_folder(&FOLDERID_RoamingAppData);
+    let Ok(txt) = std::fs::read_to_string(format!("{dir}\\Arquivos\\opcoes.txt")) else { return false };
+    txt.lines().find_map(|l| l.strip_prefix("ocultos=")).is_some_and(|v| v.trim() != "0")
+}
 fn generic_menu(title: &str, app: Option<&App>) -> Vec<Item> {
     let mut pre: Vec<Item> = Vec::new(); // Janela: itens do app antes dos comuns
     if !s().finder_active {
@@ -1924,7 +1930,8 @@ fn generic_menu(title: &str, app: Option<&App>) -> Vec<Item> {
         return vec![kc(1010), kc(1011), sep(), kc(1012), kc(1013), kc(1014), kc(1015), sep(), kc(1016)];
     }
     if title == tr("Visualizar") {
-        return vec![kc(1030), kc(1031), kc(1032), kc(1033), sep(), kc(1034)];
+        let hid = kc(1035).checked(if !s().fg.0.is_null() { finder_show_hidden() } else { crate::mesa::show_hidden() });
+        return vec![kc(1030), kc(1031), kc(1032), kc(1033), sep(), hid, kc(1034)];
     }
     if title == tr("Ir") {
         return vec![kc(1040), kc(1041), kc(1042), sep(), kc(1043), sep(), it(&tr("Recentes"), 1100), it(&tr("Documentos"), 1101), it(&tr("Mesa"), 1102), it(&tr("Downloads"), 1103), it(&tr("Início"), 1104), it(&tr("Este Computador"), 1105), it(&tr("Aplicativos"), 1106)];
@@ -2039,6 +2046,10 @@ fn icone_pc() -> &'static str {
     }
 }
 fn run(id: i32, app: Option<&mut App>) {
+    if id == 1035 && s().fg.0.is_null() {
+        crate::mesa::toggle_hidden();
+        return;
+    }
     if let Some(k) = KEY_CMDS.iter().find(|k| k.id == id) {
         // atalho de teclado para o app ativo
         unsafe {

@@ -671,11 +671,7 @@ fn show_mac_menu(screen: POINT, folder: &str, paths: &[String]) {
             }
         }
         M_VIEWOPTS => s().view_opts = true,
-        M_HIDDEN => {
-            s().show_hidden = !s().show_hidden;
-            save_options();
-            reload();
-        }
+        M_HIDDEN => toggle_show_hidden(true),
         M_TERMINAL => {
             // o nosso Terminal (PowerShell) nesta pasta; sem ele, o PowerShell do Windows
             let term = terminal_exe();

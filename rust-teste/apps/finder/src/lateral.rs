@@ -387,9 +387,7 @@ pub fn finder_settings() {
         crate::opcoes::save_options();
         build_sidebar();
     } else if id == 50 {
-        s().show_hidden = !s().show_hidden;
-        crate::opcoes::save_options();
-        reload();
+        toggle_show_hidden(true);
     } else if id == 51 {
         s().path_bar = !s().path_bar;
         crate::rodape::sync_footer_h();

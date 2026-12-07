@@ -386,6 +386,34 @@ pub fn strip_lnk(e: &mut Entry) {
 pub fn emblem_for(path: &str) -> u16 {
     s().emblems.iter().find(|(p, _)| same_path(p, path)).map(|x| x.1).unwrap_or(0)
 }
+pub fn is_hidden_entry(at: u32, name: &str) -> bool {
+    at & (0x2 | 0x4) != 0 || name.starts_with('.')
+}
+pub fn is_protected_system(at: u32) -> bool {
+    at & 0x2 != 0 && at & 0x4 != 0
+}
+pub fn toggle_show_hidden(show_flash: bool) {
+    s().show_hidden = !s().show_hidden;
+    crate::opcoes::save_options();
+    s().child_path.clear();
+    let trails: Vec<String> = s().col_trail.iter().map(|c| c.folder.clone()).collect();
+    for (idx, f) in trails.into_iter().enumerate() {
+        if !f.is_empty() {
+            let items = read_entries(&f);
+            if idx < s().col_trail.len() {
+                s().col_trail[idx].items = items;
+            }
+        }
+    }
+    if s().searching {
+        crate::busca::run_search();
+    } else {
+        reload();
+    }
+    if show_flash {
+        flash(&tr(if s().show_hidden { "Arquivos ocultos à mostra" } else { "Arquivos ocultos escondidos" }));
+    }
+}
 pub fn read_entries(folder: &str) -> Vec<Entry> {
     use comum::windows::Win32::Storage::FileSystem::*;
     let mut out = Vec::new();
@@ -397,13 +425,13 @@ pub fn read_entries(folder: &str) -> Vec<Entry> {
             loop {
                 let name = from_w(&fd.cFileName);
                 let at = fd.dwFileAttributes;
-                let hid = at & FILE_ATTRIBUTE_HIDDEN.0 != 0;
-                let sys_ = at & FILE_ATTRIBUTE_SYSTEM.0 != 0;
-                let skip = name == "." || name == ".." || if !show_hidden { hid || sys_ || name.starts_with('.') } else { hid && sys_ };
+                let hidden = is_hidden_entry(at, &name);
+                let skip = name == "." || name == ".." || if !show_hidden { hidden } else { is_protected_system(at) };
                 if !skip {
                     let mut e = Entry {
                         path: join(folder, &name),
                         dir: at & FILE_ATTRIBUTE_DIRECTORY.0 != 0,
+                        hidden,
                         mtime: ft(&fd.ftLastWriteTime),
                         size: (fd.nFileSizeHigh as u64) << 32 | fd.nFileSizeLow as u64,
                         ctime: ft(&fd.ftCreationTime),
@@ -649,7 +677,9 @@ pub fn navigate(path: &str, push: bool, select_name: &str, keep_columns: bool) {
 pub fn entry_from_path(p: &str) -> Option<Entry> {
     let md = std::fs::metadata(p).ok()?;
     use std::os::windows::fs::MetadataExt;
-    let mut e = Entry { path: p.into(), name: file_name(p), dir: md.is_dir(), mtime: md.last_write_time(), size: md.file_size(), ctime: md.creation_time(), ..Default::default() };
+    let name = file_name(p);
+    let hidden = is_hidden_entry(md.file_attributes(), &name);
+    let mut e = Entry { path: p.into(), name, dir: md.is_dir(), hidden, mtime: md.last_write_time(), size: md.file_size(), ctime: md.creation_time(), ..Default::default() };
     e.label = e.name.clone();
     strip_lnk(&mut e);
     if e.dir {

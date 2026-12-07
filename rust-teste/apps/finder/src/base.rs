@@ -20,6 +20,7 @@ pub struct Entry {
     /// o que aparece: atalhos sem ".lnk", como no Windows
     pub label: String,
     pub dir: bool,
+    pub hidden: bool,
     /// símbolo gravado na pasta (Mesa, Documentos...)
     pub emblem: u16,
     pub mtime: u64,

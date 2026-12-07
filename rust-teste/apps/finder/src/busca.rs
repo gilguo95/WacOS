@@ -32,7 +32,7 @@ fn post(h: isize, gen: i32, b: SearchBatch) {
     }
 }
 /// primeiro o índice do Spotlight (nomes, instantâneo); se não houver resultado na pasta, a varredura pelo nome
-fn search_thread(h: isize, gen: i32, q: String, folder: String) {
+fn search_thread(h: isize, gen: i32, q: String, folder: String, show_hidden: bool) {
     let mut b = SearchBatch { paths: Vec::new(), done: false };
     let mut last = unsafe { GetTickCount() };
     let mut seen: HashSet<String> = HashSet::new();
@@ -41,7 +41,7 @@ fn search_thread(h: isize, gen: i32, q: String, folder: String) {
             return false;
         }
         if !seen.insert(p.to_lowercase()) {
-            return true;
+            return (seen.len() as i32) < SEARCH_MAX;
         }
         b.paths.push(p.into());
         let now = unsafe { GetTickCount() };
@@ -49,14 +49,14 @@ fn search_thread(h: isize, gen: i32, q: String, folder: String) {
             post(h, gen, std::mem::replace(&mut b, SearchBatch { paths: Vec::new(), done: false }));
             last = now;
         }
-        true
+        (seen.len() as i32) < SEARCH_MAX
     };
     let mut n = search::spotlight(&q, &folder, SEARCH_MAX, &mut once);
     if SEARCH_GEN.load(Ordering::SeqCst) == gen {
         n = n.max(0) + search::index(&q, &folder, SEARCH_MAX, &mut once).max(0);
     }
-    if n <= 0 && !folder.is_empty() && SEARCH_GEN.load(Ordering::SeqCst) == gen {
-        search::walk(&q, &folder, SEARCH_MAX, &mut once);
+    if (n <= 0 || show_hidden) && !folder.is_empty() && SEARCH_GEN.load(Ordering::SeqCst) == gen {
+        search::walk(&q, &folder, SEARCH_MAX, show_hidden, &mut once);
     }
     b.done = true;
     post(h, gen, b);
@@ -76,23 +76,23 @@ pub fn run_search() {
     set_scroll(0.0);
     s().search_busy = true;
     let folder = if s().search_scope == 1 { s().search_home.clone() } else { String::new() };
-    let (h, q) = (s().hwnd.0 as isize, s().search.string());
+    let (h, q, show_hidden) = (s().hwnd.0 as isize, s().search.string(), s().show_hidden);
     if crate::modo_foto() {
         // a foto busca na hora, sem a thread
-        search_thread_sync(gen, &q, &folder);
+        search_thread_sync(gen, &q, &folder, show_hidden);
     } else {
-        std::thread::spawn(move || search_thread(h, gen, q, folder));
+        std::thread::spawn(move || search_thread(h, gen, q, folder, show_hidden));
     }
     crate::invalidate();
 }
-fn search_thread_sync(gen: i32, q: &str, folder: &str) {
+fn search_thread_sync(gen: i32, q: &str, folder: &str, show_hidden: bool) {
     let mut v = Vec::new();
     let n = search::spotlight(q, folder, 400, &mut |p: &str| {
         v.push(p.to_string());
         true
     });
-    if n <= 0 && !folder.is_empty() {
-        search::walk(q, folder, 400, &mut |p: &str| {
+    if (n <= 0 || show_hidden) && !folder.is_empty() {
+        search::walk(q, folder, 400, show_hidden, &mut |p: &str| {
             v.push(p.to_string());
             true
         });
@@ -146,8 +146,18 @@ pub fn on_search_changed() {
 }
 pub fn on_search_batch(gen: i32, b: SearchBatch) {
     if gen == SEARCH_GEN.load(Ordering::SeqCst) && s().searching {
+        let show_hidden = s().show_hidden;
         for p in &b.paths {
             if let Some(e) = entry_from_path(p) {
+                if let Ok(md) = std::fs::metadata(p) {
+                    use std::os::windows::fs::MetadataExt;
+                    if is_protected_system(md.file_attributes()) {
+                        continue;
+                    }
+                }
+                if !show_hidden && e.hidden {
+                    continue;
+                }
                 s().all.push(e);
             }
         }

@@ -86,6 +86,7 @@ struct Item {
     name: String,
     key: String,
     dir: bool,
+    hidden: bool,
     mtime: u64,
     col: i32,
     row: i32,
@@ -1035,12 +1036,20 @@ fn display_name(path: &str, fallback: &str) -> String {
     }
     fallback.to_string()
 }
+pub fn show_hidden() -> bool {
+    shell::setting("mesa_ocultos", "0") == "1"
+}
+pub fn toggle_hidden() {
+    shell::set_setting("mesa_ocultos", if show_hidden() { "0" } else { "1" });
+    reload();
+}
 fn reload() {
     if primary().is_none() {
         return;
     }
     ler_medidas();
     let st = s();
+    let show_hid = show_hidden();
     let mut old: HashMap<String, Item> = st.items.drain(..).map(|i| (i.key.clone(), i)).collect();
     for dir in [st.user_desk.clone(), st.public_desk.clone()] {
         if dir.is_empty() {
@@ -1050,12 +1059,18 @@ fn reload() {
         for e in rd.flatten() {
             let Ok(md) = e.metadata() else { continue };
             use std::os::windows::fs::MetadataExt;
-            if md.file_attributes() & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_SYSTEM.0) != 0 {
+            let at = md.file_attributes();
+            let fname = e.file_name().to_string_lossy().into_owned();
+            let hidden = at & (FILE_ATTRIBUTE_HIDDEN.0 | FILE_ATTRIBUTE_SYSTEM.0) != 0 || fname.starts_with('.');
+            if !show_hid {
+                if hidden {
+                    continue;
+                }
+            } else if at & FILE_ATTRIBUTE_HIDDEN.0 != 0 && at & FILE_ATTRIBUTE_SYSTEM.0 != 0 {
                 continue;
             }
-            let fname = e.file_name().to_string_lossy().into_owned();
             let path = format!("{dir}\\{fname}");
-            let mut it = Item { key: lower(&path), dir: md.is_dir(), mtime: md.last_write_time(), col: -1, row: -1, kind: -1, ..Default::default() };
+            let mut it = Item { key: lower(&path), dir: md.is_dir(), hidden, mtime: md.last_write_time(), col: -1, row: -1, kind: -1, ..Default::default() };
             it.name = display_name(&path, &fname);
             it.path = path;
             if let Some(o) = old.get_mut(&it.key) {
@@ -1299,7 +1314,7 @@ unsafe fn draw_icons(rt: &ID2D1RenderTarget) {
                 let (w, h) = (x.iw as f32 * f, x.ih as f32 * f);
                 rt.SetTransform(&mat::mul(&mat::rot(ROT[kk], cx, cy), &old));
                 let dy = kk as f32 * 2.0 * k;
-                rt.DrawBitmap(b, Some(&rf(cx - w / 2.0, cy - h / 2.0 - dy, cx + w / 2.0, cy + h / 2.0 - dy)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                rt.DrawBitmap(b, Some(&rf(cx - w / 2.0, cy - h / 2.0 - dy, cx + w / 2.0, cy + h / 2.0 - dy)), if x.hidden { 0.5 } else { 1.0 }, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
             }
             rt.SetTransform(&old);
             if st.open_stacks.contains(&kind) {
@@ -1315,7 +1330,7 @@ unsafe fn draw_icons(rt: &ID2D1RenderTarget) {
                 let f = ((ib.right - ib.left) / it.iw as f32).min((ib.bottom - ib.top) / it.ih as f32);
                 let (w, h) = (it.iw as f32 * f, it.ih as f32 * f);
                 let (x, y) = ((ib.left + ib.right - w) / 2.0, ib.bottom - h - (ib.bottom - ib.top - h) / 2.0);
-                rt.DrawBitmap(b, Some(&rf(x, y, x + w, y + h)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                rt.DrawBitmap(b, Some(&rf(x, y, x + w, y + h)), if it.hidden { 0.5 } else { 1.0 }, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
             }
         }
         if i as i32 == st.edit_idx && !st.edit.0.is_null() {
@@ -1325,6 +1340,7 @@ unsafe fn draw_icons(rt: &ID2D1RenderTarget) {
         let lb = label_box(it);
         let Ok(lay) = ui::dw().CreateTextLayout(&w(&it.name), &tf, lb.right - lb.left, lb.bottom - lb.top) else { continue };
         let claro = !it.sel && label_on_light(&lb);
+        let la = if it.hidden { if it.sel { 0.85 } else { 0.55 } } else { 1.0 };
         if it.sel {
             let mut tm = DWRITE_TEXT_METRICS::default();
             let _ = lay.GetMetrics(&mut tm);
@@ -1333,15 +1349,15 @@ unsafe fn draw_icons(rt: &ID2D1RenderTarget) {
             rt.FillRoundedRectangle(&comum::rr(rf(lb.left + tm.left - 4.0 * k, lb.top - k, lb.left + tm.left + tm.width + 4.0 * k, lb.top + h + k), 4.0 * k, 4.0 * k), &br);
         } else if !claro {
             // sombra do nome, como no Mac
-            br.SetColor(&col(0.0, 0.0, 0.0, 0.30));
+            br.SetColor(&col(0.0, 0.0, 0.0, 0.30 * la));
             rt.DrawTextLayout(pt(lb.left, lb.top + 1.5 * k), &lay, &br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
-            br.SetColor(&col(0.0, 0.0, 0.0, 0.55));
+            br.SetColor(&col(0.0, 0.0, 0.0, 0.55 * la));
             rt.DrawTextLayout(pt(lb.left, lb.top + k), &lay, &br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
         if claro {
-            br.SetColor(&col(0.08, 0.08, 0.09, 1.0)); // papel de parede claro: nome escuro (issue #161)
+            br.SetColor(&col(0.08, 0.08, 0.09, la)); // papel de parede claro: nome escuro (issue #161)
         } else {
-            br.SetColor(&col(1.0, 1.0, 1.0, 1.0));
+            br.SetColor(&col(1.0, 1.0, 1.0, la));
         }
         rt.DrawTextLayout(pt(lb.left, lb.top), &lay, &br, D2D1_DRAW_TEXT_OPTIONS_CLIP);
     }
@@ -2463,6 +2479,7 @@ fn background_menu(h: HWND, screen: POINT) {
         MItem::new(tr("Editar Widgets…"), 16),
         MItem::sep(),
         MItem::new(if icones_on() { tr("Ocultar Ícones da Mesa") } else { tr("Mostrar Ícones na Mesa") }, 17),
+        MItem::new(tr("Mostrar Arquivos Ocultos"), 19).checked(show_hidden()).shortcut("Ctrl+Shift+."),
         MItem::new(tr("Usar Pilhas"), 13).checked(st.stacks),
     ]);
     if !st.stacks {
@@ -2500,6 +2517,7 @@ fn background_menu(h: HWND, screen: POINT) {
             }
             redraw();
         }
+        19 => toggle_hidden(),
         13 => set_stacks(!st.stacks),
         14 => {
             shell::set_setting("mesa_grade", "0");
@@ -2803,8 +2821,21 @@ unsafe extern "system" fn desk_proc(h: HWND, m: u32, wp: WPARAM, l: LPARAM) -> L
             }
             let ctrl = GetKeyState(VK_CONTROL.0 as i32) < 0;
             let shift = GetKeyState(VK_SHIFT.0 as i32) < 0;
+            let mut raw_vk = wp.0 as u16;
+            if VIRTUAL_KEY(raw_vk) == VK_PROCESSKEY && ctrl && l.0 != 0 {
+                let sc = ((l.0 >> 16) & 0xFF) as u32;
+                let mapped = MapVirtualKeyW(sc, MAPVK_VSC_TO_VK) as u16;
+                if mapped != 0 {
+                    raw_vk = mapped;
+                }
+            }
+            let vk = VIRTUAL_KEY(raw_vk);
+            let numpad_shift_dot = vk == VK_DELETE && l.0 != 0 && (l.0 & (1 << 24)) == 0 && (shift || (GetKeyState(VK_NUMLOCK.0 as i32) & 1) != 0);
+            if ctrl && ((shift && (vk == VK_OEM_PERIOD || vk == VK_DECIMAL)) || numpad_shift_dot) {
+                toggle_hidden();
+                return LRESULT(0);
+            }
             let sel = selected();
-            let vk = VIRTUAL_KEY(wp.0 as u16);
             match vk {
                 VK_RETURN => open_selection(),
                 VK_SPACE => {

@@ -1111,7 +1111,13 @@ fn is_drive_root(p: &str) -> bool {
     let b = p.as_bytes();
     b.len() == 3 && b[1] == b':'
 }
-pub unsafe fn draw_entry_icon(rt: &ID2D1RenderTarget, e: &Entry, ir: RectF, b: &ID2D1SolidColorBrush) {
+pub fn dim_color(mut c: D2D1_COLOR_F, hidden: bool, factor: f32) -> D2D1_COLOR_F {
+    if hidden {
+        c.a *= factor;
+    }
+    c
+}
+unsafe fn draw_entry_icon_raw(rt: &ID2D1RenderTarget, e: &Entry, ir: RectF, b: &ID2D1SolidColorBrush) {
     let tahoe = s().tahoe;
     if !tahoe && crate::leopard_theme() {
         // Leopard: discos e documentos com os ícones do 10.5
@@ -1171,8 +1177,26 @@ pub unsafe fn draw_entry_icon(rt: &ID2D1RenderTarget, e: &Entry, ir: RectF, b: &
         crate::request_thumb(&e.path, &key, (thumb_bucket() as f32 * s().scale).round() as i32);
     }
 }
+pub unsafe fn draw_entry_icon(rt: &ID2D1RenderTarget, e: &Entry, ir: RectF, b: &ID2D1SolidColorBrush) {
+    if e.hidden {
+        let lp = D2D1_LAYER_PARAMETERS {
+            contentBounds: rf(-1e7, -1e7, 1e7, 1e7),
+            geometricMask: std::mem::ManuallyDrop::new(None),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: mat::ident(),
+            opacity: 0.5,
+            opacityBrush: std::mem::ManuallyDrop::new(None),
+            layerOptions: D2D1_LAYER_OPTIONS_NONE,
+        };
+        rt.PushLayer(&lp, None);
+        draw_entry_icon_raw(rt, e, ir, b);
+        rt.PopLayer();
+        return;
+    }
+    draw_entry_icon_raw(rt, e, ir, b);
+}
 /// Ícone grande (prévia das colunas e da galeria): pede uma miniatura em alta resolução à parte.
-pub unsafe fn draw_big_icon(rt: &ID2D1RenderTarget, e: &Entry, bx: RectF, b: &ID2D1SolidColorBrush) {
+unsafe fn draw_big_icon_raw(rt: &ID2D1RenderTarget, e: &Entry, bx: RectF, b: &ID2D1SolidColorBrush) {
     let tahoe = s().tahoe;
     if e.dir && pastacor::draw(rt, &e.path, bx, tahoe) {
         return;
@@ -1192,17 +1216,35 @@ pub unsafe fn draw_big_icon(rt: &ID2D1RenderTarget, e: &Entry, bx: RectF, b: &ID
         let (cx, cy) = ((bx.left + bx.right) / 2.0, (bx.top + bx.bottom) / 2.0);
         let a_ = thumb_alpha(&big);
         if a_ < 1.0 {
-            draw_entry_icon(rt, e, bx, b); // a grande entra por cima da pequena
+            draw_entry_icon_raw(rt, e, bx, b); // a grande entra por cima da pequena
         }
         rt.DrawBitmap(&bmp, Some(&rf(cx - w_ / 2.0, cy - h / 2.0, cx + w_ / 2.0, cy + h / 2.0)), a_, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
         return;
     }
-    draw_entry_icon(rt, e, bx, b); // enquanto não chega (ou se não houver miniatura)
+    draw_entry_icon_raw(rt, e, bx, b); // enquanto não chega (ou se não houver miniatura)
     let doc = s().kinds.contains_key(&e.key()) || s().kinds.contains_key(&big);
     if !doc && !s().requested.contains(&big) {
         s().requested.insert(big.clone());
         crate::request_thumb(&e.path, &big, (512.0 * s().scale).round() as i32);
     }
+}
+pub unsafe fn draw_big_icon(rt: &ID2D1RenderTarget, e: &Entry, bx: RectF, b: &ID2D1SolidColorBrush) {
+    if e.hidden {
+        let lp = D2D1_LAYER_PARAMETERS {
+            contentBounds: rf(-1e7, -1e7, 1e7, 1e7),
+            geometricMask: std::mem::ManuallyDrop::new(None),
+            maskAntialiasMode: D2D1_ANTIALIAS_MODE_PER_PRIMITIVE,
+            maskTransform: mat::ident(),
+            opacity: 0.5,
+            opacityBrush: std::mem::ManuallyDrop::new(None),
+            layerOptions: D2D1_LAYER_OPTIONS_NONE,
+        };
+        rt.PushLayer(&lp, None);
+        draw_big_icon_raw(rt, e, bx, b);
+        rt.PopLayer();
+        return;
+    }
+    draw_big_icon_raw(rt, e, bx, b);
 }
 /// bolinhas das etiquetas, sobrepostas como no Finder, com um anel da cor do fundo entre elas
 pub fn tag_dots_width(mask: u32) -> f32 {
