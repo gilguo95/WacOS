@@ -110,6 +110,7 @@ enum Kind {
     Input,
     Siri,
     Stats,
+    AiUsage,
     Clima,
 }
 #[derive(Clone, Copy)]
@@ -895,6 +896,7 @@ fn pede_status() {
     // issue #44: o que ler do uso do sistema (os ajustes só são lidos aqui, na thread da interface)
     let b = |k: &str, v: i32| if shell::setting(k, "0") == "1" { v } else { 0 };
     USO_QUER.store(b("barra_cpu", 1) | b("barra_gpu", 2) | b("barra_memoria", 4) | b("barra_disco", 8), Ordering::Relaxed);
+    crate::ia_uso::poll(s().bar, WM_BARSTATUS);
     unsafe {
         let _ = SetEvent(HANDLE(PEDIDO.load(Ordering::Relaxed) as *mut c_void));
     }
@@ -1456,7 +1458,8 @@ unsafe fn render_on(rt: &ID2D1RenderTarget, bar: HWND, wd: f32, hd: f32, sc: f32
             || (k == Kind::Clock && (notificacoes::is_open() || (liquid::on() && notificacoes::banner_visible())))
             || (k == Kind::Spot && spotlight::is_open())
             || (k == Kind::Siri && siri::aberta())
-            || (k == Kind::Clima && crate::clima_barra::is_open());
+            || (k == Kind::Clima && crate::clima_barra::is_open())
+            || (k == Kind::AiUsage && crate::ia_barra::is_open());
         if lit || (bs().hits.len() as i32 - 1 == s().open && bar == s().open_bar) {
             highlight(r);
         }
@@ -1767,6 +1770,170 @@ unsafe fn render_on(rt: &ID2D1RenderTarget, bar: HWND, wd: f32, hd: f32, sc: f32
                 txt(rt, &val, &tf_valor, rf(ux - 4.0, cy - 2.5, ux + cw + 4.0, cy + 11.0), &br);
                 ux += cw + gap;
             }
+        }
+    }
+    // Uso de agentes de IA na barra: cada agente agrupado em uma pílula com contorno fino (ícone + indicadores)
+    {
+        let ia_groups = crate::ia_uso::groups_for_bar();
+        if !ia_groups.is_empty() {
+            use crate::ia_uso::{Estilo, Modo};
+            let estilo = crate::ia_uso::current_estilo();
+            let modo = crate::ia_uso::current_modo();
+            let icon_sz = 13.5f32;
+            let ring_d = 17.0f32;
+            let ring_rad = 7.5f32;
+            let bar_w = 30.0f32;
+            let gap_ir = 4.0f32;
+            let gap_rr = 4.0f32;
+            let pill_px = 6.0f32;
+            let gap_gg = 5.0f32;
+            let tf_ring = ui::format(6.4, DWRITE_FONT_WEIGHT_SEMI_BOLD, false, DWRITE_TEXT_ALIGNMENT_CENTER);
+            let tf_lbl = ui::format(7.2, DWRITE_FONT_WEIGHT_SEMI_BOLD, false, DWRITE_TEXT_ALIGNMENT_CENTER);
+            let tf_val = ui::format(10.0, DWRITE_FONT_WEIGHT_SEMI_BOLD, false, DWRITE_TEXT_ALIGNMENT_CENTER);
+            let tf_sigla = ui::format(7.5, DWRITE_FONT_WEIGHT_BOLD, false, DWRITE_TEXT_ALIGNMENT_CENTER);
+
+            let display_pct = |ring: &crate::ia_uso::RingUso| -> String {
+                match ring.fraction {
+                    Some(u) => {
+                        let v = match modo {
+                            Modo::Usado => u.clamp(0.0, 1.0),
+                            Modo::Restante => (1.0 - u).clamp(0.0, 1.0),
+                        };
+                        format!("{}%", (v * 100.0).round() as u32)
+                    }
+                    None => "–".to_string(),
+                }
+            };
+            let ring_width = |ring: &crate::ia_uso::RingUso| -> f32 {
+                let lw = ui::text_width(&tf_lbl, ring.title);
+                match estilo {
+                    Estilo::Anel => ring_d,
+                    Estilo::Barra => bar_w.max(lw + 2.0),
+                    Estilo::Percent => ui::text_width(&tf_val, &display_pct(ring)).max(lw).max(24.0) + 2.0,
+                }
+            };
+            let group_widths: Vec<f32> = ia_groups
+                .iter()
+                .map(|g| {
+                    let rw: f32 = g.rings.iter().map(ring_width).sum();
+                    pill_px * 2.0 + icon_sz + gap_ir + rw + (g.rings.len().saturating_sub(1)) as f32 * gap_rr
+                })
+                .collect();
+            let total_w: f32 = group_widths.iter().sum::<f32>() + (ia_groups.len().saturating_sub(1)) as f32 * gap_gg;
+            let bx = slot(total_w, Kind::AiUsage, 0, &mut r);
+            let ipx = (icon_sz * sc).round().max(12.0) as u32;
+            let round_cap = ui::d2d()
+                .CreateStrokeStyle(
+                    &D2D1_STROKE_STYLE_PROPERTIES {
+                        startCap: D2D1_CAP_STYLE_ROUND,
+                        endCap: D2D1_CAP_STYLE_ROUND,
+                        ..Default::default()
+                    },
+                    None,
+                )
+                .ok();
+            let (mut gx, cy) = (bx.left, hh / 2.0);
+            let pill_h = (hh - 5.0).clamp(19.0, 22.0);
+            let lit = fg_or_lit();
+            for (g, &gw) in ia_groups.iter().zip(group_widths.iter()) {
+                // Contorno em pílula agrupando o ícone do agente e seus indicadores
+                let pr = rf(gx + 0.5, cy - pill_h / 2.0 + 0.5, gx + gw - 0.5, cy + pill_h / 2.0 - 0.5);
+                br.SetColor(&if dark { col(1.0, 1.0, 1.0, 0.28) } else { col(0.0, 0.0, 0.0, 0.20) });
+                rt.DrawRoundedRectangle(&comum::rr(pr, (pill_h - 1.0) / 2.0, (pill_h - 1.0) / 2.0), &br, 1.0, None);
+
+                let mut ux = gx + pill_px;
+                // 1) Ícone do agente à esquerda
+                if let Some(pxs) = crate::barraicones::builtin_slug_pixels(g.slug, ipx, dark) {
+                    let bp = D2D1_BITMAP_PROPERTIES {
+                        pixelFormat: D2D1_PIXEL_FORMAT {
+                            format: comum::windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM,
+                            alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+                        },
+                        dpiX: 96.0,
+                        dpiY: 96.0,
+                    };
+                    if let Ok(bmp) = rt.CreateBitmap(D2D_SIZE_U { width: ipx, height: ipx }, Some(pxs.as_ptr() as *const _), ipx * 4, &bp) {
+                        let l0 = (ux * sc).round() / sc;
+                        let t0 = ((cy - icon_sz / 2.0) * sc).round() / sc;
+                        rt.DrawBitmap(&bmp, Some(&rf(l0, t0, l0 + icon_sz, t0 + icon_sz)), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+                    }
+                } else {
+                    br.SetColor(&lit);
+                    txt(rt, g.sigla, &tf_sigla, rf(ux - 2.0, cy - 8.0, ux + icon_sz + 2.0, cy + 8.0), &br);
+                }
+                ux += icon_sz + gap_ir;
+
+                // 2) Indicadores (1 ou 2) à direita do ícone conforme o estilo e modo (usado / restante)
+                for (ri, ring) in g.rings.iter().enumerate() {
+                    let cw = ring_width(ring);
+                    let used = ring.fraction.unwrap_or(0.0).clamp(0.0, 1.0);
+                    let disp = match modo {
+                        Modo::Usado => used,
+                        Modo::Restante => (1.0 - used).clamp(0.0, 1.0),
+                    };
+                    let prog_col = if used >= 0.95 {
+                        col(1.0, 0.27, 0.23, 1.0)
+                    } else if used >= 0.80 {
+                        col(1.0, 0.62, 0.04, 1.0)
+                    } else {
+                        lit
+                    };
+                    match estilo {
+                        Estilo::Anel => {
+                            let rcx = ux + cw / 2.0;
+                            br.SetColor(&if dark { col(1.0, 1.0, 1.0, 0.22) } else { col(0.0, 0.0, 0.0, 0.16) });
+                            rt.DrawEllipse(&ell(pt(rcx, cy), ring_rad, ring_rad), &br, 1.65, None);
+                            if ring.fraction.is_some() && disp > 0.005 {
+                                br.SetColor(&prog_col);
+                                if disp >= 0.995 {
+                                    rt.DrawEllipse(&ell(pt(rcx, cy), ring_rad, ring_rad), &br, 1.65, None);
+                                } else if let Ok(geo) = ui::d2d().CreatePathGeometry() {
+                                    if let Ok(sk) = geo.Open() {
+                                        let ang = disp * std::f32::consts::TAU;
+                                        let p0 = pt(rcx, cy - ring_rad);
+                                        let p1 = pt(rcx + ring_rad * ang.sin(), cy - ring_rad * ang.cos());
+                                        sk.BeginFigure(p0, D2D1_FIGURE_BEGIN_HOLLOW);
+                                        sk.AddArc(&D2D1_ARC_SEGMENT {
+                                            point: p1,
+                                            size: D2D_SIZE_F { width: ring_rad, height: ring_rad },
+                                            rotationAngle: 0.0,
+                                            sweepDirection: D2D1_SWEEP_DIRECTION_CLOCKWISE,
+                                            arcSize: if disp > 0.5 { D2D1_ARC_SIZE_LARGE } else { D2D1_ARC_SIZE_SMALL },
+                                        });
+                                        sk.EndFigure(D2D1_FIGURE_END_OPEN);
+                                        let _ = sk.Close();
+                                        rt.DrawGeometry(&geo, &br, 1.65, round_cap.as_ref());
+                                    }
+                                }
+                            }
+                            br.SetColor(&lit);
+                            txt(rt, ring.label, &tf_ring, rf(rcx - ring_rad, cy - ring_rad, rcx + ring_rad, cy + ring_rad), &br);
+                        }
+                        Estilo::Barra => {
+                            br.SetColor(&lit);
+                            txt(rt, ring.title, &tf_lbl, rf(ux - 2.0, cy - 9.5, ux + cw + 2.0, cy), &br);
+                            let by = cy + 1.5;
+                            let bh = 4.2f32;
+                            br.SetColor(&if dark { col(1.0, 1.0, 1.0, 0.22) } else { col(0.0, 0.0, 0.0, 0.16) });
+                            rt.FillRoundedRectangle(&rr(rf(ux, by, ux + cw, by + bh), bh / 2.0, bh / 2.0), &br);
+                            if ring.fraction.is_some() && disp > 0.005 {
+                                let fw = (cw * disp).max(bh);
+                                br.SetColor(&prog_col);
+                                rt.FillRoundedRectangle(&rr(rf(ux, by, ux + fw, by + bh), bh / 2.0, bh / 2.0), &br);
+                            }
+                        }
+                        Estilo::Percent => {
+                            br.SetColor(&lit);
+                            txt(rt, ring.title, &tf_lbl, rf(ux - 2.0, cy - 9.5, ux + cw + 2.0, cy), &br);
+                            br.SetColor(&prog_col);
+                            txt(rt, &display_pct(ring), &tf_val, rf(ux - 2.0, cy - 2.0, ux + cw + 2.0, cy + 10.0), &br);
+                        }
+                    }
+                    ux += cw + if ri + 1 < g.rings.len() { gap_rr } else { 0.0 };
+                }
+                gx += gw + gap_gg;
+            }
+            br.SetColor(&lit);
         }
     }
     // Clima na barra (pedido do Discord; barra_clima, desligado por padrão): o símbolo do tempo e a temperatura de agora,
@@ -2275,6 +2442,9 @@ fn click(p: Ponto, right: bool) {
     if tipo != Some(Kind::Clima) && crate::clima_barra::is_open() {
         crate::clima_barra::toggle(RECT::default());
     }
+    if tipo != Some(Kind::AiUsage) && crate::ia_barra::is_open() {
+        crate::ia_barra::toggle(RECT::default());
+    }
     let Some(hit) = achado else { return };
     let hit = hit as i32;
     if !right && hit == s().closed_hit && unsafe { GetTickCount() }.wrapping_sub(s().closed_hit_at) < 400 {
@@ -2430,6 +2600,14 @@ fn click(p: Ponto, right: bool) {
         Kind::Spot => spotlight::toggle(),
         Kind::Siri => siri::abrir(false),
         Kind::Stats => shell::open_monitor(), // issue #44
+        Kind::AiUsage => {
+            if right {
+                shell::open_settings("central");
+            } else {
+                let ir = RECT { left: wr.left + (h.r.left * sc).round() as i32, top: wr.top, right: wr.left + (h.r.right * sc).round() as i32, bottom: wr.bottom };
+                crate::ia_barra::toggle(ir);
+            }
+        }
         Kind::Clima => {
             // como o item do Tempo no Mac: o painel com o tempo de agora e as próximas horas logo abaixo do item
             // (clima_barra.rs); o "Abrir o Tempo" dele abre o app. Botão direito: direto o app, como antes
@@ -2894,6 +3072,7 @@ unsafe extern "system" fn bar_proc(h: HWND, m: u32, w_: WPARAM, l: LPARAM) -> LR
         WM_BARSTATUS => {
             pega_status();
             update();
+            crate::ia_barra::refresh_if_open();
             return LRESULT(0);
         }
         WM_SETTINGCHANGE => {

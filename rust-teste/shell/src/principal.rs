@@ -2616,6 +2616,9 @@ pub fn rodar(args: &[String]) -> i32 {
         if !crate::clima_barra::create(hi) {
             log!("clima_barra: janela não criada");
         }
+        if !crate::ia_barra::create(hi) {
+            log!("ia_barra: janela não criada");
+        }
         if !crate::novidades::create(hi) {
             log!("novidades: janela não criada");
         }

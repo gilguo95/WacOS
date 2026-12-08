@@ -553,6 +553,77 @@ fn barra_menus() -> Page {
     p.groups.push(g0(vec![clock, formato, segundos, temp]));
     p.groups.push(g(vec![tray, tray_style, tray_gray, bar_color, kb_label, bar_glass], "", "Ícones que os aplicativos põem na área de notificação do Windows."));
     p.groups.push(g(vec![uso("CPU", "barra_cpu", 0xE950), uso("GPU", "barra_gpu", 0xE7F4), uso("Memória", "barra_memoria", 0xE964), uso("Disco", "barra_disco", 0xEDA2)], "Uso do Sistema", "Mostra o uso em porcentagem na barra de menus, atualizado a cada segundo. O disco é o espaço ocupado no disco do Windows. Clique para abrir o Monitor de Atividade."));
+    // uso de agentes de IA na barra de menus (somente arquivos locais, desligado por padrão; agentes não instalados ficam desabilitados)
+    let home = std::env::var_os("USERPROFILE").map(std::path::PathBuf::from);
+    let appdata = std::env::var_os("APPDATA").map(std::path::PathBuf::from);
+    let has_copilot = appdata.as_ref().is_some_and(|a| {
+        a.join("Code\\User\\globalStorage\\github.copilot-chat").is_dir()
+            || a.join("Code - Insiders\\User\\globalStorage\\github.copilot-chat").is_dir()
+            || a.join("VSCodium\\User\\globalStorage\\github.copilot-chat").is_dir()
+    });
+    let has_codex = home.as_ref().is_some_and(|h| h.join(".codex").is_dir());
+    let has_antigravity = home.as_ref().is_some_and(|h| h.join(".gemini\\antigravity\\brain").is_dir());
+    let has_claude = home.as_ref().is_some_and(|h| h.join(".claude").is_dir());
+
+    let ia_row = |rotulo: &str, chave: &'static str, cor: u32, ok: bool| {
+        let mut r = with_icon(
+            toggle(
+                rotulo,
+                is1(chave, "0"),
+                flag_set(chave),
+                if ok { "" } else { "Não instalado neste PC." },
+            ),
+            0xE99A,
+            cor,
+        );
+        r.enabled = ok;
+        r
+    };
+    let ia_estilo = with_icon(
+        popup(
+            "Estilo de exibição",
+            &["Anel de progresso", "Barra de progresso", "Texto simples (%)"],
+            || match setting("barra_ia_estilo", "anel").as_str() {
+                "barra" => 1,
+                "percent" => 2,
+                _ => 0,
+            },
+            |i| {
+                set_setting(
+                    "barra_ia_estilo",
+                    match i {
+                        1 => "barra",
+                        2 => "percent",
+                        _ => "anel",
+                    },
+                )
+            },
+        ),
+        0xE790,
+        C_GRAY,
+    );
+    let ia_modo = with_icon(
+        popup(
+            "Exibir cota",
+            &["Usada", "Restante"],
+            || (setting("barra_ia_modo", "usado") == "restante") as i32,
+            |i| set_setting("barra_ia_modo", if i == 1 { "restante" } else { "usado" }),
+        ),
+        0xE9D9,
+        C_GRAY,
+    );
+    p.groups.push(g(
+        vec![
+            ia_row("GitHub Copilot", "barra_ia_copilot", 0x121212, has_copilot),
+            ia_row("Codex", "barra_ia_codex", 0x121212, has_codex),
+            ia_row("Antigravity", "barra_ia_antigravity", 0x3186FF, has_antigravity),
+            ia_row("Claude Code", "barra_ia_claude", 0xD97757, has_claude),
+            ia_estilo,
+            ia_modo,
+        ],
+        "Uso de Agentes de IA",
+        "Mostra os agentes de IA na barra de menus. Clique na barra para abrir o painel de detalhes.",
+    ));
     // o tempo na barra de menus (pedido do Discord; desligado por padrão), com os dados do widget Tempo
     p.groups.push(g(vec![with_icon(toggle("Tempo", is1("barra_clima", "0"), flag_set("barra_clima"), ""), 0xE753, C_BLUE), with_icon(toggle("Ícones coloridos no painel", not0("clima_painel_cor", "1"), flag_set("clima_painel_cor"), ""), 0xE790, C_GRAY)], "Tempo na Barra de Menus", "Mostra o tempo e a temperatura de agora na barra de menus, no local do app Tempo. Clique para abrir o Tempo."));
     p

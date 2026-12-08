@@ -1500,6 +1500,7 @@ pub fn symbol_for(label: &str) -> String {
         ("Filtros de Cor", "camera.filters"), ("Áudio", "speaker.wave.2.fill"), ("Legendas", "captions.bubble.fill"),
         ("Controle por Voz", "microphone.fill"), ("Ponteiro do Mouse", "cursorarrow.rays"),
         ("Transparência e Efeitos", "sparkles"), ("Copilot", "apple.intelligence"), ("Fala", "microphone.fill"),
+        ("GitHub Copilot", "menubar:copilot"), ("Codex", "menubar:codex"), ("Antigravity", "menubar:antigravity"), ("Claude Code", "menubar:claude"),
         ("Spotlight ", "magnifyingglass"), ("Ícones dos aplicativos", "square.grid.2x2.fill"), ("Relógio", "clock.arrow.trianglehead.counterclockwise.rotate.90"),
         ("Firewall", "shield.lefthalf.filled"), ("VPN", "network"), ("Proxies", "network"),
         ("Informações Pessoais", "person.fill"), ("Início de Sessão e Segurança", "lock.shield.fill"), ("E-mail e Contas", "at"),

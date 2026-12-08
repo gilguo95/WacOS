@@ -592,6 +592,12 @@ pub fn tile(c: &Ctx, r: RectF, glyph: u16, color: u32, symbol: &str) {
             None => fill_rr(c, r, w_ * 0.24, base),
         }
         if !symbol.is_empty() {
+            let m = w_ * 0.16;
+            if let Some(slug) = symbol.strip_prefix("menubar:") {
+                if draw_menubar_svg(c, slug, rf(r.left + m, r.top + m, r.right - m, r.bottom - m), col(1.0, 1.0, 1.0, 1.0)) {
+                    return;
+                }
+            }
             // SF Symbol branco, ~62% do quadradinho
             let m = w_ * 0.19;
             c.br.SetColor(&col(1.0, 1.0, 1.0, 1.0));
@@ -618,6 +624,11 @@ fn tile_clear(c: &Ctx, r: RectF, glyph: u16, symbol: &str) {
         let ink = if c.dark { col(1.0, 1.0, 1.0, 0.85) } else { col(0.0, 0.0, 0.0, 0.72) };
         let m = w_ * if a().tile_bare { 0.14 } else { 0.19 };
         if !symbol.is_empty() {
+            if let Some(slug) = symbol.strip_prefix("menubar:") {
+                if draw_menubar_svg(c, slug, rf(r.left + m, r.top + m, r.right - m, r.bottom - m), ink) {
+                    return;
+                }
+            }
             c.br.SetColor(&ink);
             if simbolo::draw(&c.rt, symbol, rf(r.left + m, r.top + m, r.right - m, r.bottom - m), &brush(c)) {
                 return;
@@ -631,6 +642,77 @@ fn tile_clear(c: &Ctx, r: RectF, glyph: u16, symbol: &str) {
             text(c, &g1(glyph), r, if glyph < 0xE000 { &a().f.tile_text } else if w_ > 22.0 { &c.glyph } else { &c.glyph_small }, ink);
         }
     }
+}
+fn draw_menubar_svg(c: &Ctx, slug: &str, r: RectF, tint: Cor) -> bool {
+    static SVG_ALPHA: Global<Option<HashMap<(String, u32), Option<Vec<u8>>>>> = Global::new(None);
+    let px = 64u32;
+    let map = SVG_ALPHA.get().get_or_insert_with(HashMap::new);
+    let key = (slug.to_string(), px);
+    let raw = map.entry(key).or_insert_with(|| unsafe {
+        let p = comum::install_dir().join("icones").join("menubar").join(format!("{slug}.svg"));
+        if !p.exists() {
+            return None;
+        }
+        let wic: IWICImagingFactory = CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER).ok()?;
+        let f: ID2D1Factory1 = D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, None).ok()?;
+        let bmp = wic.CreateBitmap(px, px, &GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad).ok()?;
+        let props = D2D1_RENDER_TARGET_PROPERTIES {
+            r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            ..Default::default()
+        };
+        let rt = f.CreateWicBitmapRenderTarget(&bmp, &props).ok()?;
+        let dc: ID2D1DeviceContext5 = rt.cast().ok()?;
+        let pw = wz(&p.to_string_lossy());
+        let stream = comum::windows::Win32::UI::Shell::SHCreateStreamOnFileEx(
+            pc(&pw),
+            (comum::windows::Win32::System::Com::STGM_READ | comum::windows::Win32::System::Com::STGM_SHARE_DENY_NONE).0,
+            0,
+            false,
+            None,
+        )
+        .ok()?;
+        let svg = dc.CreateSvgDocument(&stream, D2D_SIZE_F { width: px as f32, height: px as f32 }).ok()?;
+        if let Ok(root) = svg.GetRoot() {
+            let len = D2D1_SVG_LENGTH { value: px as f32, units: D2D1_SVG_LENGTH_UNITS_NUMBER };
+            let _ = root.SetAttributeValue2(w!("width"), D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, &len as *const _ as *const _, std::mem::size_of::<D2D1_SVG_LENGTH>() as u32);
+            let _ = root.SetAttributeValue2(w!("height"), D2D1_SVG_ATTRIBUTE_POD_TYPE_LENGTH, &len as *const _ as *const _, std::mem::size_of::<D2D1_SVG_LENGTH>() as u32);
+        }
+        dc.BeginDraw();
+        dc.Clear(Some(&col(0.0, 0.0, 0.0, 0.0)));
+        dc.DrawSvgDocument(&svg);
+        dc.EndDraw(None, None).ok()?;
+        let mut buf = vec![0u8; (px * px * 4) as usize];
+        bmp.CopyPixels(std::ptr::null(), px * 4, &mut buf).ok()?;
+        Some(buf)
+    });
+    let Some(src) = raw.as_ref() else { return false };
+    let mut tinted = vec![0u8; src.len()];
+    for (s, d) in src.chunks_exact(4).zip(tinted.chunks_exact_mut(4)) {
+        let a = (s[3] as f32 / 255.0) * tint.a;
+        d[0] = (tint.b * a * 255.0).round().clamp(0.0, 255.0) as u8;
+        d[1] = (tint.g * a * 255.0).round().clamp(0.0, 255.0) as u8;
+        d[2] = (tint.r * a * 255.0).round().clamp(0.0, 255.0) as u8;
+        d[3] = (a * 255.0).round().clamp(0.0, 255.0) as u8;
+    }
+    let bp = D2D1_BITMAP_PROPERTIES {
+        pixelFormat: D2D1_PIXEL_FORMAT {
+            format: DXGI_FORMAT_B8G8R8A8_UNORM,
+            alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+        },
+        dpiX: 96.0,
+        dpiY: 96.0,
+    };
+    unsafe {
+        if let Ok(bm) = c.rt.CreateBitmap(D2D_SIZE_U { width: px, height: px }, Some(tinted.as_ptr() as *const _), px * 4, &bp) {
+            c.rt.DrawBitmap(&bm, Some(&r), 1.0, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, None);
+            return true;
+        }
+    }
+    false
 }
 fn tile_any(c: &Ctx, r: RectF, glyph: u16, color: u32, symbol: &str) {
     tile(c, r, glyph, color, symbol);

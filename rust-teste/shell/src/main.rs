@@ -6,6 +6,7 @@ mod abrir;
 mod previa; // prévia das janelas no Dock (issue #467)
 mod ampliar;
 mod clima_barra; // o painel do Tempo na barra de menus (barra_clima=1)
+mod ia_barra; // o painel de Uso de Agentes de IA na barra de menus (modelado no clima_barra.rs)
 mod win_painel; // a tecla Windows com um painel do Shell em foco
 mod verde;
 mod ajudante;
@@ -34,6 +35,7 @@ mod fotojanela;
 mod genio;
 mod gestos; // três dedos no touchpad (pedido do Discord), gesto_tres_dedos
 mod icns; // .icns do macOS como ícone próprio do Dock
+mod ia_uso; // uso de agentes de IA na barra de menus (somente arquivos locais, desligado por padrão)
 mod ilha;
 mod espectro; // o espectro da música para o visualizador da Ilha
 mod spotify; // o volume do próprio Spotify pelo painel da Ilha (UI Automation)

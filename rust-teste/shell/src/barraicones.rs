@@ -328,6 +328,24 @@ pub fn gray_filter(mono: &mut [u8], dark: bool) {
         p.copy_from_slice(&[c, c, c, (oa * 255.0).round() as u8]);
     }
 }
+/// os pixels de um ícone SVG embutido (`icones\menubar\<slug>.svg`) pintado na cor da barra
+pub fn builtin_slug_pixels(slug: &str, px: u32, dark: bool) -> Option<Vec<u8>> {
+    if slug.is_empty() || px == 0 {
+        return None;
+    }
+    let path = format!("{}{slug}.svg", builtin_dir());
+    if !std::path::Path::new(&path).exists() {
+        return None;
+    }
+    let k = (path.clone(), px, dark, false, REV.load(Ordering::Relaxed));
+    if let Some(p) = CACHE.get().as_ref().and_then(|m| m.get(&k)) {
+        return Some(p.clone());
+    }
+    let mut p = rasterize_svg(&path, px)?;
+    tint_mono(&mut p, dark, 0.96, 0.88);
+    CACHE.get().get_or_insert_with(HashMap::new).insert(k, p.clone());
+    Some(p)
+}
 /// os pixels do ícone na barra (for_menu = false) ou na lista » (for_menu = true)
 pub fn resolve(t: &TrayIcon, px: u32, dark: bool, for_menu: bool) -> Vec<u8> {
     let (vis, path) = effective(t);
