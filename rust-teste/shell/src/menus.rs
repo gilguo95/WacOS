@@ -411,8 +411,7 @@ unsafe fn paint_on(l: &Level, rt: &ID2D1DeviceContext) {
             if it.radio {
                 rt.FillEllipse(&ell(pt(12.0, cy), 3.0, 3.0), &br);
             } else {
-                rt.DrawLine(pt(8.0, cy), pt(11.0, cy + 3.5), &br, 1.6, None);
-                rt.DrawLine(pt(11.0, cy + 3.5), pt(16.5, cy - 4.0), &br, 1.6, None);
+                draw_polyline(rt, &br, &[pt(8.0, cy), pt(11.0, cy + 3.5), pt(16.5, cy - 4.0)], 1.6, false, None);
             }
         }
         if it.icon != 0 && !it.checked && cjk::icon_glyph_ok(ui::dw(), it.icon) {
@@ -431,8 +430,7 @@ unsafe fn paint_on(l: &Level, rt: &ID2D1DeviceContext) {
             // ›
             let x = l.w - TEXTR - 4.0;
             br.SetColor(&if it.disabled { dim } else if hot { white } else { text });
-            rt.DrawLine(pt(x - 3.0, cy - 4.0), pt(x + 1.0, cy), &br, 1.5, None);
-            rt.DrawLine(pt(x + 1.0, cy), pt(x - 3.0, cy + 4.0), &br, 1.5, None);
+            draw_polyline(rt, &br, &[pt(x - 3.0, cy - 4.0), pt(x + 1.0, cy), pt(x - 3.0, cy + 4.0)], 1.5, false, None);
         }
     }
     rt.SetTransform(&base);
@@ -440,13 +438,11 @@ unsafe fn paint_on(l: &Level, rt: &ID2D1DeviceContext) {
     br.SetColor(&text); // setinhas de rolagem, como no Mac
     let cx = l.w / 2.0;
     if up {
-        rt.DrawLine(pt(cx - 4.0, ARROW / 2.0 + 2.0), pt(cx, ARROW / 2.0 - 2.0), &br, 1.5, None);
-        rt.DrawLine(pt(cx, ARROW / 2.0 - 2.0), pt(cx + 4.0, ARROW / 2.0 + 2.0), &br, 1.5, None);
+        draw_polyline(rt, &br, &[pt(cx - 4.0, ARROW / 2.0 + 2.0), pt(cx, ARROW / 2.0 - 2.0), pt(cx + 4.0, ARROW / 2.0 + 2.0)], 1.5, false, None);
     }
     if down {
         let yy = l.view - ARROW / 2.0;
-        rt.DrawLine(pt(cx - 4.0, yy - 2.0), pt(cx, yy + 2.0), &br, 1.5, None);
-        rt.DrawLine(pt(cx, yy + 2.0), pt(cx + 4.0, yy - 2.0), &br, 1.5, None);
+        draw_polyline(rt, &br, &[pt(cx - 4.0, yy - 2.0), pt(cx, yy + 2.0), pt(cx + 4.0, yy - 2.0)], 1.5, false, None);
     }
     if l.glass {
         // contorno fino no canto arredondado (no lugar da borda do Windows)

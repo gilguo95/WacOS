@@ -363,8 +363,7 @@ unsafe fn paint_on(dc: &ID2D1DeviceContext) {
                 let (cx, cy) = ((r.left + r.right) / 2.0, (r.top + r.bottom) / 2.0);
                 let s_ = (r.right - r.left).min(r.bottom - r.top) * 0.12;
                 br.SetColor(&col(1.0, 1.0, 1.0, 0.7));
-                dc.DrawLine(pt(cx - s_, cy), pt(cx + s_, cy), &br, 4.0, None);
-                dc.DrawLine(pt(cx, cy - s_), pt(cx, cy + s_), &br, 4.0, None);
+                draw_strokes(dc, &br, &[(pt(cx - s_, cy), pt(cx + s_, cy)), (pt(cx, cy - s_), pt(cx, cy + s_))], 4.0, None);
             } else {
                 br.SetColor(&col(0.0, 0.0, 0.0, 0.45 * k));
                 dc.FillRectangle(&rf(r.left + 2.0, r.top + 4.0, r.right + 2.0, r.bottom + 6.0), &br);

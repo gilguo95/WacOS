@@ -1817,8 +1817,11 @@ fn paint() {
     hit(rf(34.0, 10.0, 50.0, 30.0), B_MIN);
     circle(62.0, TB / 2.0, 6.5, off, true, 1.0);
     if over {
-        line(19.5, 17.5, 24.5, 22.5, hx(0x4D0000, 0.7), 1.2);
-        line(24.5, 17.5, 19.5, 22.5, hx(0x4D0000, 0.7), 1.2);
+        unsafe {
+            if let Some(b) = brush(&rt(), hx(0x4D0000, 0.7)) {
+                draw_strokes(&rt(), &b, &[(pt(19.5, 17.5), pt(24.5, 22.5)), (pt(24.5, 17.5), pt(19.5, 22.5))], 1.2, None);
+            }
+        }
         line(39.0, 20.0, 45.0, 20.0, hx(0x5A3A00, 0.7), 1.2);
     }
     let title = match flow {

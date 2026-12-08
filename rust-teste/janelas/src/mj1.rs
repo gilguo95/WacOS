@@ -1549,8 +1549,7 @@ unsafe fn paint_conteudo(i: &mut Info, rt: &ID2D1RenderTarget, b: &ID2D1SolidCol
         b.SetColor(&col(0.0, 0.0, 0.0, 0.55));
         let a = 2.6;
         if k == 0 {
-            line(rt, b, c.x - a, c.y - a, c.x + a, c.y + a, 1.2);
-            line(rt, b, c.x - a, c.y + a, c.x + a, c.y - a, 1.2);
+            comum::draw_strokes(rt, b, &[(pt(c.x - a, c.y - a), pt(c.x + a, c.y + a)), (pt(c.x - a, c.y + a), pt(c.x + a, c.y - a))], 1.2, None);
         } else if k == 1 {
             line(rt, b, c.x - 3.2, c.y, c.x + 3.2, c.y, 1.3);
         } else if tema_tahoe() && !i.tool {
@@ -1569,8 +1568,7 @@ unsafe fn paint_conteudo(i: &mut Info, rt: &ID2D1RenderTarget, b: &ID2D1SolidCol
                 rt.FillGeometry(&g, b, None);
             }
         } else {
-            line(rt, b, c.x - 3.2, c.y, c.x + 3.2, c.y, 1.3);
-            line(rt, b, c.x, c.y - 3.2, c.x, c.y + 3.2, 1.3);
+            comum::draw_strokes(rt, b, &[(pt(c.x - 3.2, c.y), pt(c.x + 3.2, c.y)), (pt(c.x, c.y - 3.2), pt(c.x, c.y + 3.2))], 1.3, None);
         }
     }
     // título centralizado

@@ -548,9 +548,7 @@ unsafe fn paint_fan_on(dc: &ID2D1DeviceContext) {
             br.SetColor(&if dark { col(0.30, 0.30, 0.32, 0.95) } else { col(0.96, 0.96, 0.97, 0.98) });
             dc.FillEllipse(&ell(c, 17.0, 17.0), &br);
             br.SetColor(&if dark { col(1.0, 1.0, 1.0, 0.9) } else { col(0.0, 0.0, 0.0, 0.75) });
-            dc.DrawLine(pt(c.x - 5.0, c.y + 5.0), pt(c.x + 5.0, c.y - 5.0), &br, 2.0, None);
-            dc.DrawLine(pt(c.x - 2.0, c.y - 5.0), pt(c.x + 5.0, c.y - 5.0), &br, 2.0, None);
-            dc.DrawLine(pt(c.x + 5.0, c.y - 5.0), pt(c.x + 5.0, c.y + 2.0), &br, 2.0, None);
+            draw_strokes(dc, &br, &[(pt(c.x - 5.0, c.y + 5.0), pt(c.x + 5.0, c.y - 5.0)), (pt(c.x - 2.0, c.y - 5.0), pt(c.x + 5.0, c.y - 5.0)), (pt(c.x + 5.0, c.y - 5.0), pt(c.x + 5.0, c.y + 2.0))], 2.0, None);
             tr("Abrir no Finder")
         } else {
             let f = &mut files[i];

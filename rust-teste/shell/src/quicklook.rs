@@ -860,8 +860,7 @@ unsafe fn draw_golden(rt: &ID2D1RenderTarget, ww: f32, hh: f32, dark: bool, glas
     let cc = pt(18.0, cy);
     st.close_r = rf(cc.x - 9.0, cc.y - 10.0, cc.x + 9.0, cc.y + 10.0);
     round_btn(cc, st.hover_close);
-    rt.DrawLine(pt(cc.x - 2.4, cc.y - 2.4), pt(cc.x + 2.4, cc.y + 2.4), &br, 1.6, None);
-    rt.DrawLine(pt(cc.x - 2.4, cc.y + 2.4), pt(cc.x + 2.4, cc.y - 2.4), &br, 1.6, None);
+    draw_strokes(rt, &br, &[(pt(cc.x - 2.4, cc.y - 2.4), pt(cc.x + 2.4, cc.y + 2.4)), (pt(cc.x - 2.4, cc.y + 2.4), pt(cc.x + 2.4, cc.y - 2.4))], 1.6, None);
     st.full_r = rf(0.0, 0.0, 0.0, 0.0);
     if can_full {
         let fc = pt(38.0, cy);
@@ -873,9 +872,17 @@ unsafe fn draw_golden(rt: &ID2D1RenderTarget, ww: f32, hh: f32, dark: bool, glas
             let (fora, perto) = (3.3 * sg, 0.9 * sg);
             let (tip, base) = if st.full { (perto, fora) } else { (fora, perto) };
             let d = 2.3 * if st.full { -sg } else { sg };
-            rt.DrawLine(pt(fc.x + base, fc.y + base), pt(fc.x + tip, fc.y + tip), &br, 1.25, ss.as_ref());
-            rt.DrawLine(pt(fc.x + tip, fc.y + tip), pt(fc.x + tip - d, fc.y + tip), &br, 1.25, ss.as_ref());
-            rt.DrawLine(pt(fc.x + tip, fc.y + tip), pt(fc.x + tip, fc.y + tip - d), &br, 1.25, ss.as_ref());
+            draw_strokes(
+                rt,
+                &br,
+                &[
+                    (pt(fc.x + base, fc.y + base), pt(fc.x + tip, fc.y + tip)),
+                    (pt(fc.x + tip, fc.y + tip), pt(fc.x + tip - d, fc.y + tip)),
+                    (pt(fc.x + tip, fc.y + tip), pt(fc.x + tip, fc.y + tip - d)),
+                ],
+                1.25,
+                ss.as_ref(),
+            );
         }
     }
     // "Abrir com <app>": cápsula de 24 a 7,5 da borda, texto normal de 13 com 12,5 de cada lado

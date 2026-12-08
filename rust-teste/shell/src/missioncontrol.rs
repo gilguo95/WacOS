@@ -703,8 +703,7 @@ unsafe fn draw(dc: &ID2D1DeviceContext, k: f32) {
                 dc.DrawEllipse(&ell(c, 10.5, 10.5), &br, 1.0, None);
                 br.SetColor(&col(1.0, 1.0, 1.0, 0.95 * a));
                 let x = 3.6;
-                dc.DrawLine(pt(c.x - x, c.y - x), pt(c.x + x, c.y + x), &br, 1.8, None);
-                dc.DrawLine(pt(c.x - x, c.y + x), pt(c.x + x, c.y - x), &br, 1.8, None);
+                draw_strokes(dc, &br, &[(pt(c.x - x, c.y - x), pt(c.x + x, c.y + x)), (pt(c.x - x, c.y + x), pt(c.x + x, c.y - x))], 1.8, None);
             }
         }
         // "+": nova mesa, numa caixa translúcida na barra aberta
@@ -715,8 +714,7 @@ unsafe fn draw(dc: &ID2D1DeviceContext, k: f32) {
             dc.FillRoundedRectangle(&rr(rf(px - 22.0, py - 22.0, px + 22.0, py + 22.0), 8.0, 8.0), &br);
         }
         br.SetColor(&col(1.0, 1.0, 1.0, 0.85));
-        dc.DrawLine(pt(px - 9.0, py), pt(px + 9.0, py), &br, 2.0, None);
-        dc.DrawLine(pt(px, py - 9.0), pt(px, py + 9.0), &br, 2.0, None);
+        draw_strokes(dc, &br, &[(pt(px - 9.0, py), pt(px + 9.0, py)), (pt(px, py - 9.0), pt(px, py + 9.0))], 2.0, None);
         dc.PopLayer();
     }
     // PR #355: as minimizadas e as de outra Mesa (sem miniatura viva) viram cartões com o título; no Exposé do app,
@@ -1275,8 +1273,7 @@ fn draw_x() {
                     rt.DrawEllipse(&ell(pt(c, c), r - 0.5, r - 0.5), &br, 1.0, None);
                     br.SetColor(&col(0.24, 0.24, 0.26, 1.0));
                     let round = ui::d2d().CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, ..Default::default() }, None).ok();
-                    rt.DrawLine(pt(c - x, c - x), pt(c + x, c + x), &br, 2.2 * k, round.as_ref());
-                    rt.DrawLine(pt(c - x, c + x), pt(c + x, c - x), &br, 2.2 * k, round.as_ref());
+                    draw_strokes(&rt, &br, &[(pt(c - x, c - x), pt(c + x, c + x)), (pt(c - x, c + x), pt(c + x, c - x))], 2.2 * k, round.as_ref());
                 }
                 let _ = rt.EndDraw(None, None);
             }

@@ -488,11 +488,9 @@ unsafe fn paint_on(dc: &ID2D1DeviceContext) {
     dc.DrawEllipse(&ell(pt(cx, cy), 16.5, 16.5), &br, 1.2, None);
     br.SetColor(&col(1.0, 1.0, 1.0, 0.95));
     if st.bar {
-        dc.DrawLine(pt(cx - 6.0, cy - 6.0), pt(cx + 6.0, cy + 6.0), &br, 3.0, None);
-        dc.DrawLine(pt(cx + 6.0, cy - 6.0), pt(cx - 6.0, cy + 6.0), &br, 3.0, None);
+        draw_strokes(dc, &br, &[(pt(cx - 6.0, cy - 6.0), pt(cx + 6.0, cy + 6.0)), (pt(cx + 6.0, cy - 6.0), pt(cx - 6.0, cy + 6.0))], 3.0, None);
     } else {
-        dc.DrawLine(pt(cx - 8.0, cy), pt(cx + 8.0, cy), &br, 3.0, None);
-        dc.DrawLine(pt(cx, cy - 8.0), pt(cx, cy + 8.0), &br, 3.0, None);
+        draw_strokes(dc, &br, &[(pt(cx - 8.0, cy), pt(cx + 8.0, cy)), (pt(cx, cy - 8.0), pt(cx, cy + 8.0))], 3.0, None);
     }
     dc.PopLayer();
 }

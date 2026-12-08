@@ -483,6 +483,9 @@ impl Canvas {
     fn line(&self, a: (f32, f32), b: (f32, f32), w_: f32) {
         unsafe { self.rt().DrawLine(pt(a.0, a.1), pt(b.0, b.1), self.br(), w_, None) }
     }
+    fn polyline(&self, pts: &[comum::Ponto], w_: f32) {
+        unsafe { comum::draw_polyline(self.rt(), self.br(), pts, w_, false, None) }
+    }
     fn ellipse(&self, x: f32, y: f32, r: f32) {
         unsafe { self.rt().FillEllipse(&ell(pt(x, y), r, r), self.br()) }
     }
@@ -937,10 +940,8 @@ fn paint_combo(h: HWND, dc: HDC) {
     cv.fill(sq, 4.0 * s, c(p.accent, a));
     cv.set(col(1.0, 1.0, 1.0, a));
     let (mx, w_, gap, hh) = ((sq.left + sq.right) / 2.0, q * 0.2, q * 0.1, q * 0.13);
-    cv.line((mx - w_, cy - gap), (mx, cy - gap - hh), 1.4 * s);
-    cv.line((mx, cy - gap - hh), (mx + w_, cy - gap), 1.4 * s);
-    cv.line((mx - w_, cy + gap), (mx, cy + gap + hh), 1.4 * s);
-    cv.line((mx, cy + gap + hh), (mx + w_, cy + gap), 1.4 * s);
+    cv.polyline(&[pt(mx - w_, cy - gap), pt(mx, cy - gap - hh), pt(mx + w_, cy - gap)], 1.4 * s);
+    cv.polyline(&[pt(mx - w_, cy + gap), pt(mx, cy + gap + hh), pt(mx + w_, cy + gap)], 1.4 * s);
     // texto escolhido
     let mut t = String::new();
     let sel = send(h, CB_GETCURSEL_, 0, 0);

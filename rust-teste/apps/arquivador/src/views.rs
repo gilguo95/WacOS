@@ -25,21 +25,22 @@ fn action_icon(code: char, r: RectF, action: Action, enabled: bool) {
     if action == Action::Extract(true) {
         let x = (r.left + r.right) / 2.0;
         let y = (r.top + r.bottom) / 2.0;
-        let line = |x0: f32, y0: f32, x1: f32, y1: f32| {
-            ui::line(
-                comum::pt(x + x0, y + y0),
-                comum::pt(x + x1, y + y1),
-                color,
-                1.15,
-            );
-        };
         // Open selection box and an arrow into it.
-        line(-6.0, -2.0, -6.0, 5.5);
-        line(-6.0, 5.5, 6.0, 5.5);
-        line(6.0, 5.5, 6.0, -2.0);
-        line(0.0, -7.0, 0.0, 1.8);
-        line(-2.5, -0.5, 0.0, 1.8);
-        line(2.5, -0.5, 0.0, 1.8);
+        comum::app2d::polyline(
+            &[comum::pt(x - 6.0, y - 2.0), comum::pt(x - 6.0, y + 5.5), comum::pt(x + 6.0, y + 5.5), comum::pt(x + 6.0, y - 2.0)],
+            color,
+            1.15,
+            false,
+        );
+        comum::app2d::strokes(
+            &[
+                (comum::pt(x, y - 7.0), comum::pt(x, y + 1.8)),
+                (comum::pt(x - 2.5, y - 0.5), comum::pt(x, y + 1.8)),
+                (comum::pt(x + 2.5, y - 0.5), comum::pt(x, y + 1.8)),
+            ],
+            color,
+            1.15,
+        );
     } else {
         symbol(code, r, color);
     }

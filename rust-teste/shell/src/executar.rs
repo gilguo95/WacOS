@@ -524,8 +524,7 @@ unsafe fn desenha(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, _h: f32) {
             br.SetColor(&if dark { col(1.0, 1.0, 1.0, if hv { 0.62 } else { 0.45 }) } else { col(0.0, 0.0, 0.0, if hv { 0.62 } else { 0.45 }) });
             dc.FillEllipse(&ell(c, 7.5, 7.5), br);
             br.SetColor(&if dark { col(0.17, 0.17, 0.18, 1.0) } else { col(1.0, 1.0, 1.0, 1.0) });
-            dc.DrawLine(pt(c.x - 3.0, c.y - 3.0), pt(c.x + 3.0, c.y + 3.0), br, 1.5, None);
-            dc.DrawLine(pt(c.x - 3.0, c.y + 3.0), pt(c.x + 3.0, c.y - 3.0), br, 1.5, None);
+            draw_strokes(dc, br, &[(pt(c.x - 3.0, c.y - 3.0), pt(c.x + 3.0, c.y + 3.0)), (pt(c.x - 3.0, c.y + 3.0), pt(c.x + 3.0, c.y - 3.0))], 1.5, None);
         } else {
             if hv {
                 br.SetColor(&if dark { col(1.0, 1.0, 1.0, 0.10) } else { col(0.0, 0.0, 0.0, 0.07) });

@@ -4877,8 +4877,7 @@ unsafe fn draw_lista(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, l: f32,
             br.SetColor(&tinta(&GREEN));
             dc.FillEllipse(&ell(cc, 6.0, 6.0), br);
             br.SetColor(&tinta(&col(0.0, 0.0, 0.0, 0.85)));
-            dc.DrawLine(pt(cc.x - 3.0, cc.y), pt(cc.x - 1.0, cc.y + 2.5), br, 1.5, None);
-            dc.DrawLine(pt(cc.x - 1.0, cc.y + 2.5), pt(cc.x + 3.2, cc.y - 2.5), br, 1.5, None);
+            draw_polyline(dc, br, &[pt(cc.x - 3.0, cc.y), pt(cc.x - 1.0, cc.y + 2.5), pt(cc.x + 3.2, cc.y - 2.5)], 1.5, false, None);
         } else {
             br.SetColor(&tinta(&if hover(HitId::IaItem, k as i32) { ac } else { GRAY }));
             dc.DrawEllipse(&ell(cc, 5.5, 5.5), br, 1.3, None);
@@ -5082,8 +5081,7 @@ unsafe fn draw_ia(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, b: RectF) 
     let cx = (xr.left + xr.right) / 2.0;
     let k = 3.6;
     br.SetColor(&tinta(&if hover(HitId::IaX, 0) { WHITE } else { GRAY }));
-    dc.DrawLine(pt(cx - k, cy - k), pt(cx + k, cy + k), br, 1.6, None);
-    dc.DrawLine(pt(cx - k, cy + k), pt(cx + k, cy - k), br, 1.6, None);
+    draw_strokes(dc, br, &[(pt(cx - k, cy - k), pt(cx + k, cy + k)), (pt(cx - k, cy + k), pt(cx + k, cy - k))], 1.6, None);
     add_hit(HitId::IaX, xr, 0);
     let mut zr = xr.left - 10.0;
     if st.on {

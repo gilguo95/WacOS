@@ -1318,8 +1318,7 @@ fn paint() {
                     let (cx, cy) = (r.left + 19.0, 26.0);
                     rt.DrawRoundedRectangle(&rr(rf(cx - 8.0, cy - 6.5, cx + 8.0, cy + 6.5), 2.5, 2.5), &br, 1.3, None);
                     rt.DrawLine(pt(cx - 3.0, cy - 6.0), pt(cx - 3.0, cy + 6.0), &br, 1.3, None);
-                    rt.DrawLine(pt(r.right - 17.0, cy - 1.5), pt(r.right - 14.0, cy + 1.5), &br, 1.3, None);
-                    rt.DrawLine(pt(r.right - 14.0, cy + 1.5), pt(r.right - 11.0, cy - 1.5), &br, 1.3, None);
+                    draw_polyline(&rt, &br, &[pt(r.right - 17.0, cy - 1.5), pt(r.right - 14.0, cy + 1.5), pt(r.right - 11.0, cy - 1.5)], 1.3, false, None);
                     continue;
                 }
                 glyph(&rt, &br, g, r);

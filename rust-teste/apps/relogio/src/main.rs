@@ -471,13 +471,9 @@ fn paint_world_golden(sz: D2D_SIZE_F, dark: bool) {
                     pop_clip();
                     let (ax, ay0, ay1) = (x + iw / 2.0, yy - 4.5, yy - 1.0);
                     if up {
-                        r.DrawLine(pt(ax, ay1), pt(ax, ay0), br(), 1.0, None);
-                        r.DrawLine(pt(ax - 1.8, ay0 + 1.8), pt(ax, ay0), br(), 1.0, None);
-                        r.DrawLine(pt(ax + 1.8, ay0 + 1.8), pt(ax, ay0), br(), 1.0, None);
+                        draw_strokes(r, br(), &[(pt(ax, ay1), pt(ax, ay0)), (pt(ax - 1.8, ay0 + 1.8), pt(ax, ay0)), (pt(ax + 1.8, ay0 + 1.8), pt(ax, ay0))], 1.0, None);
                     } else {
-                        r.DrawLine(pt(ax, ay0), pt(ax, ay1), br(), 1.0, None);
-                        r.DrawLine(pt(ax - 1.8, ay1 - 1.8), pt(ax, ay1), br(), 1.0, None);
-                        r.DrawLine(pt(ax + 1.8, ay1 - 1.8), pt(ax, ay1), br(), 1.0, None);
+                        draw_strokes(r, br(), &[(pt(ax, ay0), pt(ax, ay1)), (pt(ax - 1.8, ay1 - 1.8), pt(ax, ay1)), (pt(ax + 1.8, ay1 - 1.8), pt(ax, ay1))], 1.0, None);
                     }
                 };
                 sun(sx, true);

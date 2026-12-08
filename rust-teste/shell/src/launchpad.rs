@@ -1163,8 +1163,7 @@ unsafe fn paint_on(dc: &ID2D1DeviceContext, g: &Geo) {
                     br.SetColor(&col(1.0, 1.0, 1.0, 0.95));
                     dc.DrawEllipse(&ell(xc, r, r), &br, 1.2 * g.k, None);
                     let q = r * 0.42;
-                    dc.DrawLine(pt(xc.x - q, xc.y - q), pt(xc.x + q, xc.y + q), &br, 2.0 * g.k, None);
-                    dc.DrawLine(pt(xc.x - q, xc.y + q), pt(xc.x + q, xc.y - q), &br, 2.0 * g.k, None);
+                    draw_strokes(dc, &br, &[(pt(xc.x - q, xc.y - q), pt(xc.x + q, xc.y + q)), (pt(xc.x - q, xc.y + q), pt(xc.x + q, xc.y - q))], 2.0 * g.k, None);
                 }
                 if (first + k) as i32 == st.press {
                     br.SetColor(&col(0.0, 0.0, 0.0, 0.35));

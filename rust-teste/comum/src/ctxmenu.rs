@@ -1882,8 +1882,7 @@ unsafe fn paint_body(rt: &ID2D1RenderTarget, l: &Level, dk: bool, begin: bool, c
                     rt.DrawEllipse(&ell(pt(cx, cy), rad + 2.5 * sc, rad + 2.5 * sc), &b, 1.3 * sc, None);
                 }
                 if d.on {
-                    rt.DrawLine(pt(cx - 2.6 * sc, cy), pt(cx - 0.6 * sc, cy + 2.2 * sc), &white, 1.4 * sc, None);
-                    rt.DrawLine(pt(cx - 0.6 * sc, cy + 2.2 * sc), pt(cx + 2.8 * sc, cy - 2.4 * sc), &white, 1.4 * sc, None);
+                    draw_polyline(rt, &white, &[pt(cx - 2.6 * sc, cy), pt(cx - 0.6 * sc, cy + 2.2 * sc), pt(cx + 2.8 * sc, cy - 2.4 * sc)], 1.4 * sc, false, None);
                 }
             }
             continue;
@@ -1958,14 +1957,12 @@ unsafe fn paint_body(rt: &ID2D1RenderTarget, l: &Level, dk: bool, begin: bool, c
         }
         if m.checked {
             let x = INSET * sc + 7.0 * sc;
-            rt.DrawLine(pt(x, cy), pt(x + 3.5 * sc, cy + 3.5 * sc), fg, 1.6 * sc, None);
-            rt.DrawLine(pt(x + 3.5 * sc, cy + 3.5 * sc), pt(x + 10.0 * sc, cy - 4.0 * sc), fg, 1.6 * sc, None);
+            draw_polyline(rt, fg, &[pt(x, cy), pt(x + 3.5 * sc, cy + 3.5 * sc), pt(x + 10.0 * sc, cy - 4.0 * sc)], 1.6 * sc, false, None);
         }
         if has_sub(m) {
             // seta ›
             let x = ww - INSET * sc - 12.0 * sc;
-            rt.DrawLine(pt(x, cy - 4.0 * sc), pt(x + 4.0 * sc, cy), fg, 1.5 * sc, None);
-            rt.DrawLine(pt(x + 4.0 * sc, cy), pt(x, cy + 4.0 * sc), fg, 1.5 * sc, None);
+            draw_polyline(rt, fg, &[pt(x, cy - 4.0 * sc), pt(x + 4.0 * sc, cy), pt(x, cy + 4.0 * sc)], 1.5 * sc, false, None);
         }
     }
     if l.comp && !tahoe() {

@@ -668,8 +668,7 @@ unsafe fn paint_on(dc: &ID2D1DeviceContext) {
                 // o "x" aparece com o mouse em cima, como no Mac
                 br.SetColor(&col(0.30, 0.0, 0.0, 0.8));
                 let q = d * 0.2;
-                dc.DrawLine(pt(e.point.x - q, e.point.y - q), pt(e.point.x + q, e.point.y + q), &br, 1.2, None);
-                dc.DrawLine(pt(e.point.x - q, e.point.y + q), pt(e.point.x + q, e.point.y - q), &br, 1.2, None);
+                draw_strokes(dc, &br, &[(pt(e.point.x - q, e.point.y - q), pt(e.point.x + q, e.point.y + q)), (pt(e.point.x - q, e.point.y + q), pt(e.point.x + q, e.point.y - q))], 1.2, None);
             }
         }
     }
@@ -733,8 +732,7 @@ unsafe fn paint_on(dc: &ID2D1DeviceContext) {
             br.SetColor(&if dark { col(0.12, 0.12, 0.13, 1.0) } else { col(1.0, 1.0, 1.0, 1.0) });
             if b == 1 {
                 let q = rad * 0.38;
-                dc.DrawLine(pt(c.x - q, c.y - q), pt(c.x + q, c.y + q), &br, 1.6, None);
-                dc.DrawLine(pt(c.x - q, c.y + q), pt(c.x + q, c.y - q), &br, 1.6, None);
+                draw_strokes(dc, &br, &[(pt(c.x - q, c.y - q), pt(c.x + q, c.y + q)), (pt(c.x - q, c.y + q), pt(c.x + q, c.y - q))], 1.6, None);
             } else if r.paused {
                 // continuar: triângulo
                 if let Ok(g) = ui::d2d().CreatePathGeometry() {

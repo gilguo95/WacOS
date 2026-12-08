@@ -420,8 +420,7 @@ fn pinta() {
                     rt.DrawEllipse(&ell(pt(cx, cy), r - 0.25, r - 0.25), &b, 0.5, None);
                     b.SetColor(&col(0.30, 0.0, 0.0, if st.x_hover { 0.9 } else { 0.7 }));
                     let q = r * 0.42;
-                    rt.DrawLine(pt(cx - q, cy - q), pt(cx + q, cy + q), &b, 1.2 * k, None);
-                    rt.DrawLine(pt(cx - q, cy + q), pt(cx + q, cy - q), &b, 1.2 * k, None);
+                    draw_strokes(&rt, &b, &[(pt(cx - q, cy - q), pt(cx + q, cy + q)), (pt(cx - q, cy + q), pt(cx + q, cy - q))], 1.2 * k, None);
                 }
                 if let (Some(tf), Some((_, titulo))) = (&tf, st.wins.get(i)) {
                     b.SetColor(&if escuro { col(1.0, 1.0, 1.0, 0.90) } else { col(0.0, 0.0, 0.0, 0.85) });

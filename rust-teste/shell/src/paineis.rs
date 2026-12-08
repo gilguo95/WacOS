@@ -683,8 +683,7 @@ unsafe fn barra(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, wd: f32, tit
             comum::semaforo::gloss(&rt, c_, 6.0, br);
             if st.hover == 10 {
                 br.SetColor(&col(0.35, 0.0, 0.0, 0.75));
-                dc.DrawLine(pt(c_.x - 2.5, c_.y - 2.5), pt(c_.x + 2.5, c_.y + 2.5), br, 1.2, None);
-                dc.DrawLine(pt(c_.x - 2.5, c_.y + 2.5), pt(c_.x + 2.5, c_.y - 2.5), br, 1.2, None);
+                draw_strokes(dc, br, &[(pt(c_.x - 2.5, c_.y - 2.5), pt(c_.x + 2.5, c_.y + 2.5)), (pt(c_.x - 2.5, c_.y + 2.5), pt(c_.x + 2.5, c_.y - 2.5))], 1.2, None);
             }
         }
     }

@@ -679,9 +679,7 @@ unsafe fn draw(dc: &ID2D1DeviceContext, m: &Mon, ww: f32, hh: f32, now: f64) {
         br.SetColor(&col(1.0, 1.0, 1.0, 0.38 * bot_a));
         dc.FillEllipse(&ell(c, 7.5, 7.5), &br);
         br.SetColor(&col(1.0, 1.0, 1.0, 0.95 * bot_a));
-        dc.DrawLine(pt(c.x - 3.5, c.y), pt(c.x + 3.5, c.y), &br, 1.4, None);
-        dc.DrawLine(pt(c.x + 0.5, c.y - 3.0), pt(c.x + 3.6, c.y), &br, 1.4, None);
-        dc.DrawLine(pt(c.x + 0.5, c.y + 3.0), pt(c.x + 3.6, c.y), &br, 1.4, None);
+        draw_strokes(dc, &br, &[(pt(c.x - 3.5, c.y), pt(c.x + 3.5, c.y)), (pt(c.x + 0.5, c.y - 3.0), pt(c.x + 3.6, c.y)), (pt(c.x + 0.5, c.y + 3.0), pt(c.x + 3.6, c.y))], 1.4, None);
     }
     let mut hint = st.msg.clone();
     if hint.is_empty() && HELLO_OK.load(Ordering::SeqCst) && st.pw.is_empty() {

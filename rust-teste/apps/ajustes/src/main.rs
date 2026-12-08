@@ -909,6 +909,12 @@ fn round_stroke() -> Option<ID2D1StrokeStyle> {
 fn line(c: &Ctx, x1: f32, y1: f32, x2: f32, y2: f32, w_: f32) {
     unsafe { c.rt.DrawLine(pt(x1, y1), pt(x2, y2), &c.br, w_, round_stroke().as_ref()) }
 }
+fn polyline(c: &Ctx, pts: &[Ponto], w_: f32) {
+    unsafe { draw_polyline(&c.rt, &c.br, pts, w_, false, round_stroke().as_ref()) }
+}
+fn strokes(c: &Ctx, segs: &[(Ponto, Ponto)], w_: f32) {
+    unsafe { draw_strokes(&c.rt, &c.br, segs, w_, round_stroke().as_ref()) }
+}
 /// degradê vertical com cantos (rad) — usado pelos controles Aqua
 fn leo_fill(c: &Ctx, r: RectF, rad: f32, st: &[(f32, Cor)]) {
     unsafe {
@@ -1142,8 +1148,7 @@ fn draw_toggle(c: &Ctx, r: RectF, on: bool, t: f32, enabled: bool) {
             stroke_rr(c, inflate(b, -0.5), 2.5, if on { col(0.12, 0.27, 0.58, if enabled { 0.9 } else { 0.4 }) } else { col(0.0, 0.0, 0.0, if enabled { 0.42 } else { 0.2 }) }, 1.0);
             if on {
                 c.br.SetColor(&col(0.05, 0.08, 0.15, if enabled { 0.95 } else { 0.4 }));
-                line(c, x + 3.2, y + 7.2, x + 6.0, y + 10.5, 2.0);
-                line(c, x + 6.0, y + 10.5, x + 11.5, y + 2.8, 2.0);
+                polyline(c, &[pt(x + 3.2, y + 7.2), pt(x + 6.0, y + 10.5), pt(x + 11.5, y + 2.8)], 2.0);
             }
             return;
         }
@@ -1189,15 +1194,12 @@ fn draw_toggle(c: &Ctx, r: RectF, on: bool, t: f32, enabled: bool) {
 }
 fn draw_up_down(c: &Ctx, cx: f32, cy: f32, cl: Cor) {
     unsafe { c.br.SetColor(&cl) };
-    line(c, cx - 3.0, cy - 1.8, cx, cy - 4.6, 1.25);
-    line(c, cx, cy - 4.6, cx + 3.0, cy - 1.8, 1.25);
-    line(c, cx - 3.0, cy + 1.8, cx, cy + 4.6, 1.25);
-    line(c, cx, cy + 4.6, cx + 3.0, cy + 1.8, 1.25);
+    polyline(c, &[pt(cx - 3.0, cy - 1.8), pt(cx, cy - 4.6), pt(cx + 3.0, cy - 1.8)], 1.25);
+    polyline(c, &[pt(cx - 3.0, cy + 1.8), pt(cx, cy + 4.6), pt(cx + 3.0, cy + 1.8)], 1.25);
 }
 fn draw_chevron_right(c: &Ctx, cx: f32, cy: f32, cl: Cor) {
     unsafe { c.br.SetColor(&cl) };
-    line(c, cx - 2.0, cy - 4.5, cx + 2.5, cy, 1.5);
-    line(c, cx + 2.5, cy, cx - 2.0, cy + 4.5, 1.5);
+    polyline(c, &[pt(cx - 2.0, cy - 4.5), pt(cx + 2.5, cy), pt(cx - 2.0, cy + 4.5)], 1.5);
 }
 fn button_rect(label: &str, right: f32, cy: f32) -> RectF {
     // Tahoe: botão regular de 24 em cápsula (raio = altura / 2)
@@ -1631,15 +1633,9 @@ fn draw_lights(c: &Ctx) {
         unsafe { c.br.SetColor(&col(0.0, 0.0, 0.0, 0.55)) };
         let s = 2.6;
         match k {
-            0 => {
-                line(c, p.x - s, p.y - s, p.x + s, p.y + s, 1.2);
-                line(c, p.x - s, p.y + s, p.x + s, p.y - s, 1.2);
-            }
+            0 => strokes(c, &[(pt(p.x - s, p.y - s), pt(p.x + s, p.y + s)), (pt(p.x - s, p.y + s), pt(p.x + s, p.y - s))], 1.2),
             1 => line(c, p.x - 3.2, p.y, p.x + 3.2, p.y, 1.3),
-            _ => {
-                line(c, p.x - 3.2, p.y, p.x + 3.2, p.y, 1.3);
-                line(c, p.x, p.y - 3.2, p.x, p.y + 3.2, 1.3);
-            }
+            _ => strokes(c, &[(pt(p.x - 3.2, p.y), pt(p.x + 3.2, p.y)), (pt(p.x, p.y - 3.2), pt(p.x, p.y + 3.2))], 1.3),
         }
     }
 }
@@ -1953,8 +1949,7 @@ fn leo_row(c: &Ctx, r: &Row, rr_: RectF, x0: f32, col_x: f32, gi: usize, ri: usi
                 stroke_rr(c, inflate(b, -0.5), 2.5, if on { col(0.12, 0.27, 0.58, if r.enabled { 0.9 } else { 0.4 }) } else { col(0.0, 0.0, 0.0, if r.enabled { 0.45 } else { 0.2 }) }, 1.0);
                 if on {
                     c.br.SetColor(&col(0.05, 0.08, 0.15, if r.enabled { 0.95 } else { 0.4 }));
-                    line(c, col_x + 3.2, cy + 0.2, col_x + 6.0, cy + 3.5, 2.0);
-                    line(c, col_x + 6.0, cy + 3.5, col_x + 11.5, cy - 4.2, 2.0);
+                    polyline(c, &[pt(col_x + 3.2, cy + 0.2), pt(col_x + 6.0, cy + 3.5), pt(col_x + 11.5, cy - 4.2)], 2.0);
                 }
                 leo_text(c, &tr(&r.label), rf(col_x + 20.0, cy - 10.0, rr_.right, cy + 10.0), &lf, ink, false);
                 detail(col_x + 20.0);
@@ -2167,15 +2162,9 @@ fn render_leopard(rt: &ID2D1RenderTarget) {
         unsafe { br.SetColor(&col(0.0, 0.0, 0.0, 0.6)) };
         let s = 2.6;
         match k {
-            0 => {
-                line(&c, p.x - s, p.y - s, p.x + s, p.y + s, 1.2);
-                line(&c, p.x - s, p.y + s, p.x + s, p.y - s, 1.2);
-            }
+            0 => strokes(&c, &[(pt(p.x - s, p.y - s), pt(p.x + s, p.y + s)), (pt(p.x - s, p.y + s), pt(p.x + s, p.y - s))], 1.2),
             1 => line(&c, p.x - 3.2, p.y, p.x + 3.2, p.y, 1.3),
-            _ => {
-                line(&c, p.x - 3.2, p.y, p.x + 3.2, p.y, 1.3);
-                line(&c, p.x, p.y - 3.2, p.x, p.y + 3.2, 1.3);
-            }
+            _ => strokes(&c, &[(pt(p.x - 3.2, p.y), pt(p.x + 3.2, p.y)), (pt(p.x, p.y - 3.2), pt(p.x, p.y + 3.2))], 1.3),
         }
     }
     // ◀ ▶ segmentados (moldura de metal claro)
@@ -2464,8 +2453,7 @@ fn render_pagina(rt: &ID2D1RenderTarget) {
         let chev = |cx: f32, left: bool, on: bool| {
             br.SetColor(&if on { pal.text2 } else { pal.text3 });
             let d = if left { 1.0 } else { -1.0 };
-            line(&c, cx + 2.5 * d, 25.0 - 6.0, cx - 2.5 * d, 25.0, 1.7);
-            line(&c, cx - 2.5 * d, 25.0, cx + 2.5 * d, 25.0 + 6.0, 1.7);
+            polyline(&c, &[pt(cx + 2.5 * d, 25.0 - 6.0), pt(cx - 2.5 * d, 25.0), pt(cx + 2.5 * d, 25.0 + 6.0)], 1.7);
         };
         chev(m.side_w + 28.0, true, can_back);
         chev(m.side_w + 64.0, false, can_fwd);

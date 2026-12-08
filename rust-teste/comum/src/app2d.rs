@@ -273,6 +273,18 @@ pub fn line(a: Ponto, b: Ponto, c: Cor, larg: f32) {
         rt().DrawLine(a, b, br(), larg, None);
     }
 }
+pub fn polyline(pts: &[Ponto], c: Cor, larg: f32, closed: bool) {
+    unsafe {
+        br().SetColor(&c);
+        crate::draw_polyline(rt(), br(), pts, larg, closed, None);
+    }
+}
+pub fn strokes(segs: &[(Ponto, Ponto)], c: Cor, larg: f32) {
+    unsafe {
+        br().SetColor(&c);
+        crate::draw_strokes(rt(), br(), segs, larg, None);
+    }
+}
 pub fn stroke_rect(r: RectF, c: Cor, rad: f32, larg: f32) {
     unsafe {
         br().SetColor(&c);
@@ -395,11 +407,7 @@ pub fn icon_sidebar(c: Ponto, cor: Cor) {
     }
 }
 pub fn icon_plus(c: Ponto, cor: Cor, s_: f32) {
-    unsafe {
-        br().SetColor(&cor);
-        rt().DrawLine(pt(c.x - s_, c.y), pt(c.x + s_, c.y), br(), 1.6, None);
-        rt().DrawLine(pt(c.x, c.y - s_), pt(c.x, c.y + s_), br(), 1.6, None);
-    }
+    strokes(&[(pt(c.x - s_, c.y), pt(c.x + s_, c.y)), (pt(c.x, c.y - s_), pt(c.x, c.y + s_))], cor, 1.6);
 }
 pub fn icon_search(c: Ponto, cor: Cor, s_: f32) {
     unsafe {

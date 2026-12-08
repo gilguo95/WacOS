@@ -43,6 +43,55 @@ pub fn inflate(r: RectF, d: f32) -> RectF {
     rf(r.left - d, r.top - d, r.right + d, r.bottom + d)
 }
 
+/// Traça uma polilinha num único PathGeometry (evita sobreposição dupla de alfa nos vértices).
+pub unsafe fn draw_polyline(
+    rt: &ID2D1RenderTarget,
+    b: &ID2D1Brush,
+    pts: &[Ponto],
+    w_: f32,
+    closed: bool,
+    style: Option<&ID2D1StrokeStyle>,
+) {
+    if pts.len() < 2 {
+        return;
+    }
+    let Ok(f) = rt.GetFactory() else { return };
+    let Ok(g) = f.CreatePathGeometry() else { return };
+    if let Ok(sk) = g.Open() {
+        sk.BeginFigure(pts[0], D2D1_FIGURE_BEGIN_HOLLOW);
+        for p in &pts[1..] {
+            sk.AddLine(*p);
+        }
+        sk.EndFigure(if closed { D2D1_FIGURE_END_CLOSED } else { D2D1_FIGURE_END_OPEN });
+        let _ = sk.Close();
+        rt.DrawGeometry(&g, b, w_, style);
+    }
+}
+
+/// Traça vários segmentos num único PathGeometry (evita sobreposição dupla de alfa nos cruzamentos/vértices).
+pub unsafe fn draw_strokes(
+    rt: &ID2D1RenderTarget,
+    b: &ID2D1Brush,
+    segs: &[(Ponto, Ponto)],
+    w_: f32,
+    style: Option<&ID2D1StrokeStyle>,
+) {
+    if segs.is_empty() {
+        return;
+    }
+    let Ok(f) = rt.GetFactory() else { return };
+    let Ok(g) = f.CreatePathGeometry() else { return };
+    if let Ok(sk) = g.Open() {
+        for &(p1, p2) in segs {
+            sk.BeginFigure(p1, D2D1_FIGURE_BEGIN_HOLLOW);
+            sk.AddLine(p2);
+            sk.EndFigure(D2D1_FIGURE_END_OPEN);
+        }
+        let _ = sk.Close();
+        rt.DrawGeometry(&g, b, w_, style);
+    }
+}
+
 /// texto para UTF-16 sem o zero do fim (DrawText, CreateTextLayout)
 pub fn w(s: &str) -> Vec<u16> {
     s.encode_utf16().collect()

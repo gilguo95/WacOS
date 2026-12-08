@@ -338,8 +338,7 @@ unsafe fn pagina(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, idx: usize,
         dc.FillEllipse(&ell(bc, 7.5, 7.5), br);
         br.SetColor(&col(1.0, 1.0, 1.0, 1.0));
         if !simbolo::draw(&rt, "checkmark", rf(bc.x - 4.2, bc.y - 4.2, bc.x + 4.2, bc.y + 4.2), &br.cast().unwrap()) {
-            dc.DrawLine(pt(bc.x - 3.2, bc.y + 0.2), pt(bc.x - 0.8, bc.y + 2.6), br, 1.6, None);
-            dc.DrawLine(pt(bc.x - 0.8, bc.y + 2.6), pt(bc.x + 3.4, bc.y - 2.4), br, 1.6, None);
+            draw_polyline(dc, br, &[pt(bc.x - 3.2, bc.y + 0.2), pt(bc.x - 0.8, bc.y + 2.6), pt(bc.x + 3.4, bc.y - 2.4)], 1.6, false, None);
         }
         paragrafo(Some(dc), br, &tr(e), 12.0, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_TEXT_ALIGNMENT_LEADING, tx, y, tw_, text1);
         y += h + 8.0;
@@ -416,8 +415,7 @@ unsafe fn paint_on(dc: &ID2D1DeviceContext) {
     }
     if st.hover == 0 {
         br.SetColor(&col(0.30, 0.0, 0.0, 0.75));
-        dc.DrawLine(pt(c0.x - 2.6, c0.y - 2.6), pt(c0.x + 2.6, c0.y + 2.6), &br, 1.2, None);
-        dc.DrawLine(pt(c0.x - 2.6, c0.y + 2.6), pt(c0.x + 2.6, c0.y - 2.6), &br, 1.2, None);
+        draw_strokes(dc, &br, &[(pt(c0.x - 2.6, c0.y - 2.6), pt(c0.x + 2.6, c0.y + 2.6)), (pt(c0.x - 2.6, c0.y + 2.6), pt(c0.x + 2.6, c0.y - 2.6))], 1.2, None);
     }
     let text1 = if dark { col(1.0, 1.0, 1.0, 0.94) } else { col(0.0, 0.0, 0.0, 0.88) };
     let text2 = if dark { col(1.0, 1.0, 1.0, 0.55) } else { col(0.0, 0.0, 0.0, 0.50) };

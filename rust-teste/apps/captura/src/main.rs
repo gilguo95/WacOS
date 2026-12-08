@@ -1369,8 +1369,7 @@ unsafe fn draw_icon(rt: &ID2D1RenderTarget, br: &ID2D1SolidColorBrush, dash: Opt
             rt.FillEllipse(&ell(c, 8.5 * sc, 8.5 * sc), br);
             br.SetColor(&white);
             let k = 3.3 * sc;
-            rt.DrawLine(pt(c.x - k, c.y - k), pt(c.x + k, c.y + k), br, 1.5 * sc, None);
-            rt.DrawLine(pt(c.x + k, c.y - k), pt(c.x - k, c.y + k), br, 1.5 * sc, None);
+            draw_strokes(rt, br, &[(pt(c.x - k, c.y - k), pt(c.x + k, c.y + k)), (pt(c.x + k, c.y - k), pt(c.x - k, c.y + k))], 1.5 * sc, None);
         }
         B_SCREEN => {
             rt.DrawRoundedRectangle(&rrr(24.0 * sc, 17.0 * sc, 0.0, 0.0), br, lw, None);
@@ -1451,8 +1450,7 @@ unsafe fn draw_bar(rt: &ID2D1RenderTarget, br: &ID2D1SolidColorBrush, o: &Ov) {
                 text(rt, br, &tr("Opções"), &f13, rf(r.left + 12.0 * sc, r.top, r.right, r.bottom), col(0.93, 0.93, 0.94, a_), LEAD);
                 br.SetColor(&col(0.93, 0.93, 0.94, a_));
                 let (x, k) = (r.right - 15.0 * sc, 3.2 * sc);
-                rt.DrawLine(pt(x - k, c.y - k / 2.0), pt(x, c.y + k / 2.0), br, 1.4 * sc, None);
-                rt.DrawLine(pt(x, c.y + k / 2.0), pt(x + k, c.y - k / 2.0), br, 1.4 * sc, None);
+                draw_polyline(rt, br, &[pt(x - k, c.y - k / 2.0), pt(x, c.y + k / 2.0), pt(x + k, c.y - k / 2.0)], 1.4 * sc, false, None);
             }
             B_CAPTURE => text(rt, br, &tr("Capturar"), &f13, r, col(0.95, 0.95, 0.96, if en { 1.0 } else { 0.32 }), DWRITE_TEXT_ALIGNMENT_CENTER),
             _ => draw_icon(rt, br, o.dash.as_ref(), b, c, sc, a_),

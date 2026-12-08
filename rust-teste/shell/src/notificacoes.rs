@@ -1362,8 +1362,7 @@ unsafe fn draw_x(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, c: Ponto, a
     br.SetColor(&cl);
     let props = D2D1_STROKE_STYLE_PROPERTIES { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, ..Default::default() };
     let ss = ui::d2d().CreateStrokeStyle(&props, None).ok();
-    dc.DrawLine(pt(c.x - arm, c.y - arm), pt(c.x + arm, c.y + arm), br, stroke, ss.as_ref());
-    dc.DrawLine(pt(c.x - arm, c.y + arm), pt(c.x + arm, c.y - arm), br, stroke, ss.as_ref());
+    draw_strokes(dc, br, &[(pt(c.x - arm, c.y - arm), pt(c.x + arm, c.y + arm)), (pt(c.x - arm, c.y + arm), pt(c.x + arm, c.y - arm))], stroke, ss.as_ref());
 }
 /// vidro real no claro: um véu branco suave só no miolo do cartão (atrás do texto), sumindo antes da borda; a
 /// faixa da borda fica limpa para a refração e o texto preto não cai direto em cima do app escuro de trás

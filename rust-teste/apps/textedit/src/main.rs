@@ -500,13 +500,10 @@ fn action(id: B, scr: POINT) {
 
 fn chevron(x: f32, y: f32, c: Cor, updown: bool) {
     if updown {
-        line(pt(x - 3.5, y - 1.5), pt(x, y - 5.0), c, 1.3);
-        line(pt(x, y - 5.0), pt(x + 3.5, y - 1.5), c, 1.3);
-        line(pt(x - 3.5, y + 1.5), pt(x, y + 5.0), c, 1.3);
-        line(pt(x, y + 5.0), pt(x + 3.5, y + 1.5), c, 1.3);
+        app2d::polyline(&[pt(x - 3.5, y - 1.5), pt(x, y - 5.0), pt(x + 3.5, y - 1.5)], c, 1.3, false);
+        app2d::polyline(&[pt(x - 3.5, y + 1.5), pt(x, y + 5.0), pt(x + 3.5, y + 1.5)], c, 1.3, false);
     } else {
-        line(pt(x - 4.0, y - 2.0), pt(x, y + 2.0), c, 1.4);
-        line(pt(x, y + 2.0), pt(x + 4.0, y - 2.0), c, 1.4);
+        app2d::polyline(&[pt(x - 4.0, y - 2.0), pt(x, y + 2.0), pt(x + 4.0, y - 2.0)], c, 1.4, false);
     }
 }
 fn align_icon(cx: f32, cy: f32, kind: i32, c: Cor) {

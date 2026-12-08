@@ -1443,10 +1443,18 @@ pub(crate) unsafe fn sym(dc: &ID2D1DeviceContext, br: &ID2D1SolidColorBrush, nam
             }
         } else {
             let (wd, q, arm) = (hh * 0.085, hh * 0.25, hh * 0.15);
-            dc.DrawLine(pt(cx - q - arm, cy - q), pt(cx - q + arm, cy - q), br, wd, ss.as_ref());
-            dc.DrawLine(pt(cx - q, cy - q - arm), pt(cx - q, cy - q + arm), br, wd, ss.as_ref());
-            dc.DrawLine(pt(cx + q - arm, cy + q), pt(cx + q + arm, cy + q), br, wd, ss.as_ref());
-            dc.DrawLine(pt(cx + hh * 0.30, cy - hh * 0.40), pt(cx - hh * 0.30, cy + hh * 0.40), br, wd, ss.as_ref());
+            draw_strokes(
+                dc,
+                br,
+                &[
+                    (pt(cx - q - arm, cy - q), pt(cx - q + arm, cy - q)),
+                    (pt(cx - q, cy - q - arm), pt(cx - q, cy - q + arm)),
+                    (pt(cx + q - arm, cy + q), pt(cx + q + arm, cy + q)),
+                    (pt(cx + hh * 0.30, cy - hh * 0.40), pt(cx - hh * 0.30, cy + hh * 0.40)),
+                ],
+                wd,
+                ss.as_ref(),
+            );
         }
         return;
     }
@@ -2877,8 +2885,7 @@ fn gal_paint() {
                     br.SetColor(&col(0.04, 0.52, 1.0, 1.0));
                     dc.FillEllipse(&ell(m, 8.0, 8.0), &br);
                     br.SetColor(&col(1.0, 1.0, 1.0, 1.0));
-                    dc.DrawLine(pt(m.x - 3.5, m.y), pt(m.x - 1.0, m.y + 2.5), &br, 1.6, None);
-                    dc.DrawLine(pt(m.x - 1.0, m.y + 2.5), pt(m.x + 3.5, m.y - 2.5), &br, 1.6, None);
+                    draw_polyline(&dc, &br, &[pt(m.x - 3.5, m.y), pt(m.x - 1.0, m.y + 2.5), pt(m.x + 3.5, m.y - 2.5)], 1.6, false, None);
                 }
                 g.hits.push((1, li as i32, rf(cx - cw / 2.0, y, cx + cw / 2.0, y + 96.0)));
             }

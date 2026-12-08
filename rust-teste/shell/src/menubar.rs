@@ -1818,8 +1818,7 @@ unsafe fn render_on(rt: &ID2D1RenderTarget, bar: HWND, wd: f32, hd: f32, sc: f32
         let (cx, cy) = ((bx.left + bx.right) / 2.0, hh / 2.0);
         for k in 0..2 {
             let ox = cx - 3.5 + k as f32 * 5.5;
-            rt.DrawLine(pt(ox - 2.2, cy - 4.5), pt(ox + 2.2, cy), &br, 1.5, None);
-            rt.DrawLine(pt(ox + 2.2, cy), pt(ox - 2.2, cy + 4.5), &br, 1.5, None);
+            draw_polyline(rt, &br, &[pt(ox - 2.2, cy - 4.5), pt(ox + 2.2, cy), pt(ox - 2.2, cy + 4.5)], 1.5, false, None);
         }
         any_hidden = false;
     }
@@ -1829,8 +1828,7 @@ unsafe fn render_on(rt: &ID2D1RenderTarget, bar: HWND, wd: f32, hd: f32, sc: f32
         let bx = slot(8.0, Kind::More, 0, &mut r);
         if !sym("chevron.left", bx, 12.0) {
             let (cx, cy) = ((bx.left + bx.right) / 2.0, hh / 2.0);
-            rt.DrawLine(pt(cx + 2.0, cy - 5.0), pt(cx - 2.5, cy), &br, 1.6, None);
-            rt.DrawLine(pt(cx - 2.5, cy), pt(cx + 2.0, cy + 5.0), &br, 1.6, None);
+            draw_polyline(rt, &br, &[pt(cx + 2.0, cy - 5.0), pt(cx - 2.5, cy), pt(cx + 2.0, cy + 5.0)], 1.6, false, None);
         }
     }
     // menus do app (entre o nome e os ícones)
