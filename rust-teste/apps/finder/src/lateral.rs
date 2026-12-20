@@ -95,14 +95,70 @@ fn icloud() -> Vec<(String, String, u8)> {
     }
     if instalado { vec![("iCloud Drive".into(), root, 2)] } else { vec![] }
 }
+fn reg_string(hkey: comum::windows::Win32::System::Registry::HKEY, name: PCWSTR) -> Option<String> {
+    use comum::windows::Win32::System::Registry::*;
+    let mut ty = REG_VALUE_TYPE::default();
+    let mut len = 0u32;
+    let ok = unsafe { RegQueryValueExW(hkey, name, None, Some(&mut ty), None, Some(&mut len)).is_ok() };
+    if !ok || (ty != REG_SZ && ty != REG_EXPAND_SZ) || len < 2 {
+        return None;
+    }
+    let mut buf = vec![0u16; (len as usize).div_ceil(2)];
+    let ok = unsafe { RegQueryValueExW(hkey, name, None, None, Some(buf.as_mut_ptr() as *mut u8), Some(&mut len)).is_ok() };
+    if !ok {
+        return None;
+    }
+    let end = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    Some(String::from_utf16_lossy(&buf[..end]))
+}
+fn normalize_gdrive_mount(raw: &str) -> Option<String> {
+    let trimmed = raw.trim().replace('/', "\\");
+    if trimmed.is_empty() {
+        return None;
+    }
+    let bytes = trimmed.as_bytes();
+    if bytes.len() == 1 && bytes[0].is_ascii_alphabetic() {
+        return Some(format!("{}:\\", (bytes[0] as char).to_ascii_uppercase()));
+    }
+    if bytes.len() == 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return Some(format!("{}:\\", (bytes[0] as char).to_ascii_uppercase()));
+    }
+    if std::path::Path::new(&trimmed).is_absolute() {
+        return Some(trimmed);
+    }
+    None
+}
+fn parse_gdrive_mount_points(json: &str) -> Vec<String> {
+    let Ok(val) = serde_json::from_str::<serde_json::Value>(json) else {
+        return vec![];
+    };
+    let Some(entries) = val.get("per_account_preferences").and_then(|v| v.as_array()) else {
+        return vec![];
+    };
+    let mut out = Vec::new();
+    for entry in entries {
+        let Some(raw) = entry.get("value").and_then(|v| v.get("mount_point_path")).and_then(|v| v.as_str()) else {
+            continue;
+        };
+        if let Some(norm) = normalize_gdrive_mount(raw) {
+            if !out.iter().any(|p: &String| same_path(p, &norm)) {
+                out.push(norm);
+            }
+        }
+    }
+    out
+}
 fn google_drive() -> Vec<(String, String, u8)> {
     // o Drive para computador oferece o modo streaming como unidade (rótulo "Google Drive")
+    // ou como pasta local (mount_point_path em PerAccountPreferences / DefaultMountPoint)
     use comum::windows::Win32::System::Registry::*;
     let mut k = HKEY::default();
     let ok = unsafe { RegOpenKeyExW(HKEY_CURRENT_USER, w!("Software\\Google\\DriveFS"), 0, KEY_READ, &mut k).is_ok() };
     if !ok {
         return vec![];
     }
+    let prefs_json = reg_string(k, w!("PerAccountPreferences"));
+    let default_mount = reg_string(k, w!("DefaultMountPoint"));
     unsafe {
         let _ = RegCloseKey(k);
     }
@@ -123,6 +179,20 @@ fn google_drive() -> Vec<(String, String, u8)> {
             if l.eq_ignore_ascii_case("Google Drive") {
                 out.push(("Google Drive".to_string(), root, 3));
             }
+        }
+    }
+    let mut configured = Vec::new();
+    if let Some(json) = prefs_json {
+        configured.extend(parse_gdrive_mount_points(&json));
+    }
+    if let Some(raw) = default_mount {
+        if let Some(norm) = normalize_gdrive_mount(&raw) {
+            configured.push(norm);
+        }
+    }
+    for path in configured {
+        if is_dir(&path) && !out.iter().any(|existing| same_path(&existing.1, &path)) {
+            out.push(("Google Drive".to_string(), path, 3));
         }
     }
     out
@@ -378,8 +448,7 @@ pub fn finder_settings() {
         items.push(Item::new(label, 1 + i as i32).icon(defs[i].2).checked(on));
     }
     items.push(Item::sep());
-    let cl = known_folder(&FOLDERID_SkyDrive);
-    if !cl.is_empty() && std::path::Path::new(&cl).exists() {
+    if !pastas_nuvem().is_empty() {
         items.push(Item::new(&tr("Armazenamento na Nuvem"), 40).checked(s().side_cloud).icon(0xE753));
     }
     items.push(Item::new(tr("Locais"), 41).checked(s().side_drives).icon(0xEDA2));
@@ -458,4 +527,31 @@ pub fn finder_settings() {
         crate::opcoes::save_options();
     }
     crate::invalidate();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_gdrive_folder_and_drive_letter_mount_points() {
+        let json = r#"{
+            "per_account_preferences": [
+                {"key": "1", "value": {"mount_point_path": "C:\\Users\\alice\\Google Drive Streaming", "show_mount_point_in_sidebar": false}},
+                {"key": "2", "value": {"mount_point_path": "c:/users/alice/google drive streaming"}},
+                {"key": "3", "value": {"mount_point_path": "g"}},
+                {"key": "4", "value": {"mount_point_path": "G:"}},
+                {"key": "5", "value": {"mount_point_path": "relative\\path"}}
+            ]
+        }"#;
+        let mounts = parse_gdrive_mount_points(json);
+        assert_eq!(mounts, vec![r"C:\Users\alice\Google Drive Streaming", r"G:\"]);
+    }
+
+    #[test]
+    fn parse_gdrive_invalid_or_empty_json() {
+        assert!(parse_gdrive_mount_points("").is_empty());
+        assert!(parse_gdrive_mount_points("{}").is_empty());
+        assert!(normalize_gdrive_mount("   ").is_none());
+    }
 }

@@ -497,16 +497,44 @@ pub fn go_up() {
         navigate(&p, true, &n, false);
     }
 }
+/// Colunas: caminho da pasta que o item abre (pasta direta ou atalho .lnk apontando para pasta).
+pub fn column_dir_target(e: &Entry) -> Option<String> {
+    if e.dir {
+        return Some(e.path.clone());
+    }
+    if thumbs::ext(&e.path) != "lnk" {
+        return None;
+    }
+    thread_local! {
+        static LNK_DIR_CACHE: std::cell::RefCell<std::collections::HashMap<String, Option<String>>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    }
+    LNK_DIR_CACHE.with(|cache| {
+        let mut cache = cache.borrow_mut();
+        if let Some(hit) = cache.get(&e.path) {
+            return hit.clone();
+        }
+        let target = thumbs::link_target(&e.path);
+        let resolved = (!target.is_empty() && is_dir(&target)).then_some(target);
+        if cache.len() >= 256 {
+            cache.clear();
+        }
+        cache.insert(e.path.clone(), resolved.clone());
+        resolved
+    })
+}
 /// Colunas: a pasta `i` da coluna ativa passa a ser a nova coluna ativa, à direita.
 pub fn column_enter(i: i32, select_first: bool) {
     column_enter_select(i, select_first, "");
 }
 pub fn column_enter_select(i: i32, select_first: bool, select_name: &str) {
-    if i < 0 || i as usize >= s().items.len() || !s().items[i as usize].dir {
+    if i < 0 || i as usize >= s().items.len() {
         return;
     }
-    let target = s().items[i as usize].path.clone();
-    let c = Column { folder: s().folder.clone(), open: target.clone(), items: s().items.clone(), scroll: s().scroll };
+    let entry = s().items[i as usize].clone();
+    let Some(target) = column_dir_target(&entry) else {
+        return;
+    };
+    let c = Column { folder: s().folder.clone(), open: entry.path, items: s().items.clone(), scroll: s().scroll };
     s().col_trail.push(c);
     if !s().child_loading && same_path(&target, &s().child_path) && !s().hwnd.0.is_null() && !crate::modo_foto() {
         let cached = std::mem::take(&mut s().child_items);
@@ -725,7 +753,11 @@ pub fn open(i: i32) {
         // atalho para pasta abre aqui mesmo
         let t = thumbs::link_target(&e.path);
         if !t.is_empty() && is_dir(&t) {
-            navigate(&t, true, "", false);
+            if s().view == View::Columns {
+                column_enter(i, false);
+            } else {
+                navigate(&t, true, "", false);
+            }
             return;
         }
     }

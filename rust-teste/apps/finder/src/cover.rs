@@ -251,7 +251,7 @@ pub unsafe fn draw_column(rt: &ID2D1RenderTarget, pal: &Palette, b: &ID2D1SolidC
         if dots > 0.0 {
             draw_tag_dots(rt, b, x + col_w() - 24.0 - dots, cy, e.tags, if sel { if blue { pal.accent } else { pal.inactive_sel } } else { pal.content });
         }
-        if e.dir {
+        if crate::vistas::column_dir_target(e).is_some() {
             b.SetColor(&dim_color(if blue { col(1.0, 1.0, 1.0, 0.9) } else { pal.text2 }, e.hidden, if blue { 0.85 } else { 0.55 }));
             chevron(rt, &bb, x + col_w() - 15.0, cy);
         }
@@ -300,11 +300,13 @@ pub unsafe fn draw_columns_view(rt: &ID2D1RenderTarget, pal: &Palette, b: &ID2D1
     draw_column(rt, pal, b, x, &items, s().scroll, &|j| it2[j].sel, true, s().rename_idx);
     let k = single_selected();
     let rx = x + col_lay::col_w();
-    if k >= 0 && items[k as usize].dir {
-        let kids = child_items(&items[k as usize].path);
-        draw_column(rt, pal, b, rx, &kids, 0.0, &|_| false, false, -1);
-    } else if k >= 0 {
-        draw_preview(rt, pal, b, &items[k as usize], rf(rx, c.top, rx + col_lay::PREVIEW_W, c.bottom));
+    if k >= 0 {
+        if let Some(dir_path) = crate::vistas::column_dir_target(&items[k as usize]) {
+            let kids = child_items(&dir_path);
+            draw_column(rt, pal, b, rx, &kids, 0.0, &|_| false, false, -1);
+        } else {
+            draw_preview(rt, pal, b, &items[k as usize], rf(rx, c.top, rx + col_lay::PREVIEW_W, c.bottom));
+        }
     }
     if let Some((_, thumb)) = col_scrollbar() {
         fill_rr(rt, b, thumb, 2.5, pal.text2);

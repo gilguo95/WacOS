@@ -445,7 +445,7 @@ fn apply_window_theme() {
         // medidas do tema (Sequoia: vídeo do Sequoia; Tahoe: guia, seção 42)
         s().tahoe_lay = tahoe;
         s().lay.side_row_h = if tahoe { 32.0 } else { 28.7 };
-        s().lay.side_hdr_h = if tahoe { 19.0 } else { 23.5 };
+        s().lay.side_hdr_h = if tahoe { 24.0 } else { 23.5 };
     }
     // Leopard: a barra "unified" do 10.5 tem 56; os botões descem para a segunda linha e a barra lateral começa abaixo
     let leo = !tahoe && leopard_theme();
@@ -1133,7 +1133,7 @@ fn handle_key(mut vk: u16, lparam: isize) -> bool {
         // ← volta uma coluna; → entra na pasta
         if v == VK_LEFT {
             vistas::column_left();
-        } else if s().focus >= 0 && s().items[s().focus as usize].dir {
+        } else if s().focus >= 0 && vistas::column_dir_target(&s().items[s().focus as usize]).is_some() {
             vistas::column_enter(s().focus, true);
         }
         return true;
@@ -2062,17 +2062,19 @@ fn clique_outra_coluna(p: Ponto, so_item: bool) -> bool {
     }
     let si = single_selected();
     let rx = active_col_x() + col_lay::col_w();
-    if si >= 0 && s().items[si as usize].dir && p.x >= rx && p.x < rx + col_lay::col_w() {
-        // coluna da direita (pasta aberta)
-        let j = ((p.y - c.top - 4.0) / col_lay::ROW_H) as i32;
-        let kids = vistas::child_items(&s().items[si as usize].path.clone());
-        let pick = if j >= 0 && (j as usize) < kids.len() { kids[j as usize].name.clone() } else { String::new() };
-        if so_item && pick.is_empty() {
-            return false;
+    if si >= 0 && p.x >= rx && p.x < rx + col_lay::col_w() {
+        if let Some(dir_path) = vistas::column_dir_target(&s().items[si as usize]) {
+            // coluna da direita (pasta aberta)
+            let j = ((p.y - c.top - 4.0) / col_lay::ROW_H) as i32;
+            let kids = vistas::child_items(&dir_path);
+            let pick = if j >= 0 && (j as usize) < kids.len() { kids[j as usize].name.clone() } else { String::new() };
+            if so_item && pick.is_empty() {
+                return false;
+            }
+            vistas::column_enter_select(si, false, &pick);
+            invalidate();
+            return true;
         }
-        vistas::column_enter_select(si, false, &pick);
-        invalidate();
-        return true;
     }
     false
 }
