@@ -761,39 +761,51 @@ pub unsafe fn draw_sync(rt: &ID2D1RenderTarget, b: &ID2D1SolidColorBrush, status
     }
 }
 
-unsafe fn draw_cloud_brand(rt: &ID2D1RenderTarget, cloud: u8, cx: f32, cy: f32, modern: bool) -> bool {
+unsafe fn draw_cloud_brand(rt: &ID2D1RenderTarget, cloud: u8, cx: f32, cy: f32, modern: bool, color: Cor, bb: &ID2D1Brush) -> bool {
     if cloud == 4 {
-        let Ok(b) = rt.CreateSolidColorBrush(&rgb(56,151,255,1.0),None) else {return false};
         for (x,y) in [(-3.7,-4.5),(3.7,-4.5),(-3.7,0.4),(3.7,0.4),(0.0,5.3)] {
             let (x,y) = (cx+x,cy+y);
-            fill_poly(rt,&br(&b),&[pt(x-3.5,y),pt(x,y-2.2),pt(x+3.5,y),pt(x,y+2.2)]);
+            fill_poly(rt, bb, &[pt(x-3.5,y),pt(x,y-2.2),pt(x+3.5,y),pt(x,y+2.2)]);
         }
         return true;
     }
-    const GOOGLE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3897FF" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M 8.28,5.03 Q 8.90,3.95 10.15,3.95 L 13.85,3.95 Q 15.10,3.95 15.72,5.03 L 20.68,13.61 Q 21.30,14.69 20.68,15.77 L 18.82,18.98 Q 18.20,20.06 16.95,20.06 L 7.05,20.06 Q 5.80,20.06 5.18,18.98 L 3.32,15.77 Q 2.70,14.69 3.32,13.61 Z"/><path d="M 9.06,4.22 L 15.10,14.69"/><path d="M 5.96,19.79 L 12.00,9.32"/><path d="M 20.99,14.69 L 8.90,14.69"/></svg>"##;
-    const ONEDRIVE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3897FF" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"><path d="M 6.45,18.40 A 4.45,4.45 0 1,1 6.69,9.51 A 5.75,5.75 0 0,1 17.83,11.02 A 3.70,3.70 0 1,1 18.25,18.40 Z"/><path d="M 6.69,9.51 Q 8.19,9.59 21.32,16.77"/><path d="M 2.94,16.69 Q 16.34,11.19 17.83,11.02"/></svg>"##;
+    const GOOGLE_BODY: &str = r##"<path d="M 8.28,5.03 Q 8.90,3.95 10.15,3.95 L 13.85,3.95 Q 15.10,3.95 15.72,5.03 L 20.68,13.61 Q 21.30,14.69 20.68,15.77 L 18.82,18.98 Q 18.20,20.06 16.95,20.06 L 7.05,20.06 Q 5.80,20.06 5.18,18.98 L 3.32,15.77 Q 2.70,14.69 3.32,13.61 Z"/><path d="M 9.06,4.22 L 15.10,14.69"/><path d="M 5.96,19.79 L 12.00,9.32"/><path d="M 20.99,14.69 L 8.90,14.69"/>"##;
+    const ONEDRIVE_BODY: &str = r##"<path d="M 6.45,18.40 A 4.45,4.45 0 1,1 6.69,9.51 A 5.75,5.75 0 0,1 17.83,11.02 A 3.70,3.70 0 1,1 18.25,18.40 Z"/><path d="M 6.69,9.51 Q 8.19,9.59 21.32,16.77"/><path d="M 2.94,16.69 Q 16.34,11.19 17.83,11.02"/>"##;
     if cloud != 1 && cloud != 3 {
         return false;
     }
     let Ok(dc5) = rt.cast::<ID2D1DeviceContext5>() else { return false };
     let Ok(dev) = dc5.GetDevice() else { return false };
+    let (r, g, b, a) = (
+        (color.r.clamp(0.0, 1.0) * 255.0).round() as u32,
+        (color.g.clamp(0.0, 1.0) * 255.0).round() as u32,
+        (color.b.clamp(0.0, 1.0) * 255.0).round() as u32,
+        (color.a.clamp(0.0, 1.0) * 255.0).round() as u32,
+    );
+    let key = (cloud, (a << 24) | (r << 16) | (g << 8) | b);
     thread_local! {
-        static CACHE: std::cell::RefCell<(Option<ID2D1Device>, Option<ID2D1SvgDocument>, Option<ID2D1SvgDocument>)> = const { std::cell::RefCell::new((None, None, None)) };
+        static CACHE: std::cell::RefCell<(Option<ID2D1Device>, std::collections::HashMap<(u8, u32), ID2D1SvgDocument>)> = std::cell::RefCell::new((None, std::collections::HashMap::new()));
     }
     let google = cloud == 3;
     let doc = CACHE.with(|c| {
         let mut c = c.borrow_mut();
         if c.0.as_ref() != Some(&dev) {
-            *c = (Some(dev.clone()), None, None);
+            c.0 = Some(dev.clone());
+            c.1.clear();
         }
-        let slot = if google { &mut c.1 } else { &mut c.2 };
-        if slot.is_none() {
-            let txt = if google { GOOGLE } else { ONEDRIVE };
+        if !c.1.contains_key(&key) {
+            let op = color.a.clamp(0.0, 1.0);
+            let body = if google { GOOGLE_BODY } else { ONEDRIVE_BODY };
+            let txt = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#{r:02X}{g:02X}{b:02X}" stroke-opacity="{op:.3}" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">{body}</svg>"##
+            );
             if let Some(stream) = comum::windows::Win32::UI::Shell::SHCreateMemStream(Some(txt.as_bytes())) {
-                *slot = dc5.CreateSvgDocument(&stream, D2D_SIZE_F { width: 24.0, height: 24.0 }).ok();
+                if let Ok(svg) = dc5.CreateSvgDocument(&stream, D2D_SIZE_F { width: 24.0, height: 24.0 }) {
+                    c.1.insert(key, svg);
+                }
             }
         }
-        slot.clone()
+        c.1.get(&key).cloned()
     });
     let Some(doc) = doc else { return false };
     let mut old = Default::default();
@@ -949,7 +961,7 @@ pub unsafe fn draw_sidebar(rt: &ID2D1RenderTarget, pal: &Palette, b: &ID2D1Solid
             b.SetColor(&crate::rgb_u32(e.tag_color));
             rt.FillEllipse(&ell(pt(24.7 + dx, cy), 5.0, 5.0), b);
         } else {
-            let color = if tahoe && (e.fav < 0 || e.glyph == 0xE80F) {
+            let color = if tahoe && e.fav < 0 {
                 icon_neutral
             } else if blue && cur {
                 rgb(45, 179, 255, 1.0)
@@ -989,7 +1001,7 @@ pub unsafe fn draw_sidebar(rt: &ID2D1RenderTarget, pal: &Palette, b: &ID2D1Solid
             };
             let ib = rf(16.7 + dx, cy - 8.0, 32.7 + dx, cy + 8.0);
             let cx = 24.7 + dx;
-            if draw_cloud_brand(rt, e.cloud, cx, cy, tahoe) || (tahoe && draw_sidebar_symbol(rt, &bb, &e, cx, cy)) {
+            if draw_cloud_brand(rt, e.cloud, cx, cy, tahoe, color, &bb) || (tahoe && draw_sidebar_symbol(rt, &bb, &e, cx, cy)) {
             } else if leo_icon.map(|n| draw_leo_png(rt, n, ib)).unwrap_or(false) {
             } else if leo_side && pasta {
                 draw_folder(rt, ib, if e.glyph == 0xE8B7 { 0 } else { e.glyph }, b);
@@ -1001,9 +1013,7 @@ pub unsafe fn draw_sidebar(rt: &ID2D1RenderTarget, pal: &Palette, b: &ID2D1Solid
                 draw_glyph(rt, e.glyph, rf(cx - half, y, cx + half, y + srh), &bb, tahoe.then_some(&modern_glyph));
             }
         }
-        b.SetColor(&if tahoe && cur {
-            crate::accent(dark)
-        } else if leo_side && cur {
+        b.SetColor(&if leo_side && cur {
             col(1.0, 1.0, 1.0, 1.0)
         } else {
             pal.text
