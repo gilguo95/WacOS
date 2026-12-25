@@ -691,7 +691,9 @@ pub fn mode(h: HWND, showing: bool) -> i32 {
         }
     }
     let (st, ex) = (get_style(h) as u32, get_ex(h) as u32);
-    if st & WS_CHILD.0 != 0 {
+    // janelas de sobreposição sem foco ou vazadas ao clique (ex. overlay oculto do Electron/Eagle com WS_CAPTION):
+    // nunca recebem a barra do Mac nem sombra
+    if st & WS_CHILD.0 != 0 || ex & (WS_EX_NOACTIVATE.0 | WS_EX_TRANSPARENT.0) != 0 {
         return 0;
     }
     // A faixa destas janelas contém abas e comandos do documento, inclusive
@@ -2873,6 +2875,28 @@ mod testes_menu_local {
             assert!(!pintura_chega_ao_programa(h));
             DestroyMenu(menu).unwrap();
             DestroyWindow(h).unwrap();
+            UnregisterClassW(classe, inst).unwrap();
+        }
+    }
+
+    #[test]
+    fn mode_ignora_overlay_noactivate_e_transparent() {
+        unsafe {
+            let classe = w!("WacOSTesteOverlayMode");
+            let inst = HINSTANCE(GetModuleHandleW(None).unwrap().0);
+            assert_ne!(RegisterClassW(&WNDCLASSW { lpfnWndProc: Some(janela), hInstance: inst, lpszClassName: classe, ..Default::default() }), 0);
+            let normal = CreateWindowExW(WINDOW_EX_STYLE(0), classe, w!(""), WS_CAPTION | WS_SYSMENU, 0, 0, 480, 440, None, None, inst, None).unwrap();
+            let noact = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_LAYERED, classe, w!(""), WS_CAPTION, 0, 0, 480, 440, None, None, inst, None).unwrap();
+            let transp = CreateWindowExW(WS_EX_TRANSPARENT | WS_EX_LAYERED, classe, w!(""), WS_CAPTION, 0, 0, 480, 440, None, None, inst, None).unwrap();
+            let eagle_like = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_WINDOWEDGE, classe, w!(""), WS_CAPTION | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0, 0, 483, 442, None, None, inst, None).unwrap();
+            assert_eq!(mode(normal, true), 1);
+            assert_eq!(mode(noact, true), 0);
+            assert_eq!(mode(transp, true), 0);
+            assert_eq!(mode(eagle_like, true), 0);
+            DestroyWindow(eagle_like).unwrap();
+            DestroyWindow(transp).unwrap();
+            DestroyWindow(noact).unwrap();
+            DestroyWindow(normal).unwrap();
             UnregisterClassW(classe, inst).unwrap();
         }
     }

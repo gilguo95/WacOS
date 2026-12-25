@@ -575,7 +575,7 @@ fn candidate(h: HWND) -> i32 {
         }
         let st = WINDOW_STYLE(GetWindowLongW(h, GWL_STYLE) as u32);
         let ex = WINDOW_EX_STYLE(GetWindowLongW(h, GWL_EXSTYLE) as u32);
-        if st.contains(WS_CHILD) || ex.contains(WS_EX_TOOLWINDOW) {
+        if st.contains(WS_CHILD) || ex.contains(WS_EX_TOOLWINDOW) || ex.contains(WS_EX_NOACTIVATE) || ex.contains(WS_EX_TRANSPARENT) {
             return 0;
         }
         let mut wr = RECT::default();
