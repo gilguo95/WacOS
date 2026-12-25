@@ -43,11 +43,12 @@ fn builtin_slug(t: &TrayIcon) -> &'static str {
     let has = |k: &str| exe.contains(k) || tip.contains(k) || full.contains(k);
     let eq = |k: &str| exe == k || tip == k;
     let starts = |p: &str| tip.starts_with(p);
-    let tabela: [(bool, &'static str); 46] = [
+    let tabela: [(bool, &'static str); 50] = [
         (has("clash-verge") || has("clash verge") || has("verge-mihomo"), "clash-verge"),
         (has("clash") || has("mihomo") || has("flclash"), "clash"),
         (has("claude"), "claude"),
         (has("codex") || has("chatgpt") || has("openai"), "codex"),
+        (has("gemini"), "gemini"),
         (has("antigravity"), "antigravity"),
         (has("figma"), "figma"),
         (has("notion"), "notion"),
@@ -90,6 +91,9 @@ fn builtin_slug(t: &TrayIcon) -> &'static str {
         (has("quarkclouddrive") || has("quark drive") || has("quark") || has("夸克网盘"), "quarkdrive"),
         (has("uu_agent") || has("uubooster") || has("uu booster") || has("uu加速器"), "uu"),
         (has("vortex"), "vortex"),
+        (has("nekodrop"), "nekodrop"),
+        (has("securityhealthsystray") || has("windows security") || has("windows 安全中心"), "windows-security"),
+        (eq("wsmd") || starts("wsm ") || starts("wsm—"), "wsm"),
     ];
     tabela.iter().find(|(ok, _)| *ok).map(|x| x.1).unwrap_or("")
 }
